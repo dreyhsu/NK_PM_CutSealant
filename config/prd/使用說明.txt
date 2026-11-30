@@ -1,0 +1,56 @@
+﻿CutSealant PRD 生產環境配置
+==================================================
+
+一、配置內容
+
+本版本以目前已測試穩定的 config/config.ini 為基礎，僅修改：
+1. [VIDEO_SOURCE] mode = camera：使用一般 USB/UVC 相機，取代影片播放。
+2. [LIGHT_TOWER] mode = usb：控制實體 PATLITE USB 燈塔，取代模擬模式。
+
+模型路徑、CUDA 設定、信心門檻、連續通過／失敗幀數、停止判定、
+螺絲排除設定、相機偏移檢查及其他參數均沿用穩定版本。
+inference_roi.json 亦完整複製目前的推論裁切設定。
+保留 INFO 日誌；錄影與案例裁切圖片儲存維持關閉。
+
+二、適用設備與現場確認
+
+此版本使用 Windows、一般 USB/UVC 相機、PATLITE USB 燈塔，
+以及支援 CUDA 的 NVIDIA 顯示卡。
+
+1. 確認 model_path 指向產線電腦上實際存在的 best.pt。
+   目前沿用 D:\Dre\PDE_yolo_infra\logs\nk_sealant\yolo11s4\weights\best.pt。
+2. 確認 Windows 可辨識 USB 相機，且相機未被其他程式占用。
+   一般 USB/UVC 模式透過 OpenCV DirectShow 擷取影像，不使用 TIS DLL。
+3. 目前設定 camera_index = 0，要求解析度為 4096 x 2160。
+   請確認索引對應正確相機，且相機支援此解析度；若有多台相機，
+   請依實際設備調整 camera_index。啟動後以日誌中的 actual_resolution
+   確認實際解析度，並確認畫面及推論裁切範圍符合產線位置。
+4. 確認 PyTorch CUDA 可用，device = cuda:0 可正常推論。
+   若改用 CPU，需同時設定 device = cpu、use_half_precision = false。
+5. 確認 PATLITE USB 已連接，Python 環境可控制實體燈塔。
+6. 以現場影像確認 inference_roi.json 的裁切範圍與 CAMERA_HEALTH
+   的允許區域符合相機位置；相機視角或長寬比改變時需重新確認。
+
+三、啟用方式
+
+目前 main.py 與 run_main.bat 固定讀取 config/config.ini，
+不會自動選用 config/prd，也不支援用 --config 參數切換。
+
+1. 先關閉正在執行的程式。
+2. 將目前 config/config.ini 與 config/inference_roi.json
+   備份到另外的資料夾，以便恢復測試環境。
+3. 將本資料夾中的 config.ini、inference_roi.json 複製到上一層
+   config 資料夾，取代同名檔案。兩個檔案應一起部署。
+4. 從專案根目錄執行 run_main.bat。
+   如已設定 Windows 登入後自動啟動，同樣會使用替換後的配置。
+5. 確認畫面來自實體相機，並測試通過、人工複判、相機偏移提示
+   與實體燈塔狀態，同時查看 logs 資料夾中的紀錄。
+
+所有相對路徑均以專案根目錄為基準，並非 config/prd 資料夾。
+video_path 與 TIS 專用設定保留原值，但 camera 模式不會使用它們。
+這份配置已完成軟體讀取檢查，仍需在產線設備上完成實機確認。
+
+四、恢復測試環境
+
+關閉程式，將步驟二備份的 config.ini 與 inference_roi.json
+放回 config 資料夾，再重新執行 run_main.bat。

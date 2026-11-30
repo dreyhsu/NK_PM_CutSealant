@@ -1,0 +1,56 @@
+﻿Windows 開機後自動執行 CutSealant 程式說明
+==================================================
+
+一、執行時機
+
+依照以下方式設定後，電腦重新開機並登入指定的 Windows 使用者帳號時，
+系統會自動執行 run_main.bat，啟動 CutSealant 檢測程式。
+
+注意：必須先登入 Windows 才會執行。若停留在登入畫面，程式不會啟動。
+目前程式需要顯示操作視窗，因此建議使用「登入後啟動」的方式。
+
+二、設定前確認
+
+1. 確認 run_main.bat 與 main.py 位於同一個專案資料夾。
+2. 雙擊 run_main.bat，確認程式可以正常啟動，再進行自動執行設定。
+3. 若批次檔顯示 Conda 路徑或環境錯誤，請先確認其中的設定：
+   MF=C:\Users\Admin\mambaforge
+   APP_ENV=env_ultralytics
+   若實際安裝位置或環境名稱不同，請修改 run_main.bat 中的對應值。
+
+三、方法一：使用 Windows「啟動」資料夾（建議）
+
+1. 開啟專案資料夾，找到 run_main.bat。
+2. 在 run_main.bat 上按滑鼠右鍵，選擇「建立捷徑」。
+   Windows 11 如未顯示此選項，可先選「顯示其他選項」。
+   也可使用「傳送到」→「桌面（建立捷徑）」。
+3. 按鍵盤 Win + R，開啟「執行」視窗。
+4. 輸入以下內容，按 Enter：
+   shell:startup
+5. 將剛才建立的 run_main.bat 捷徑移到開啟的「啟動」資料夾。
+   只移動捷徑，原本的 run_main.bat 必須保留在專案資料夾。
+6. 重新開機並登入同一個 Windows 使用者帳號，確認程式自動啟動。
+
+補充：
+- 此設定僅適用於目前使用者帳號。
+- run_main.bat 會自行切換到專案資料夾，不需要另外設定工作目錄。
+- 若之後移動專案資料夾，請重新建立捷徑。
+
+五、取消自動執行
+
+方法一：按 Win + R，輸入 shell:startup，刪除其中的 run_main.bat 捷徑。
+
+六、使用提醒
+
+- 關閉檢測程式可在程式視窗按 Q。
+- 程式結束後，批次檔視窗會顯示結束代碼並等待按鍵，這是目前的正常行為。
+- 若啟動失敗，可查看批次檔視窗的錯誤訊息，以及專案中的 logs 資料夾。
+- 此設定只負責登入時啟動；程式執行中若發生錯誤，不會自動重新啟動。
+
+七、Microsoft 官方參考
+
+Windows 啟動應用程式設定：
+https://support.microsoft.com/en-gb/windows/experience/startup-boot/configure-startup-applications-in-windows
+
+Windows 工作排程指令（支援登入或開機觸發）：
+https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/schtasks-create
