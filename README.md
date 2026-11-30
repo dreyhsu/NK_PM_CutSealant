@@ -40,7 +40,7 @@ Each carrier cycle remembers up to four case positions relative to the selected 
    ```
 
 5. Missing case detections or unusable crops reset that unfinished case's streaks. They do not create a new NG decision. Case-only detections can continue inspection against the remembered carrier outline. Missing carrier/base detections never end the cycle or start another one. Passed cases remain passed when covered by hands or metal, and are no longer judged.
-6. Manual review shows **Position 01–04**, using the saved image that caused the failure. Agreeing with NG confirms NG; disagreeing and confirming immediately produces Manual Pass. Confirmed NG requires another manual check with **M**; automatic passing frames cannot clear it. Cancel, Escape, or closing review leaves the case unresolved. Other positions continue checking while review is open; later failures keep their saved evidence for the next time the operator presses **M**. Review never opens automatically.
+6. Failed positions keep receiving K-means analysis whenever the case is detected, including while review is open and after a confirmed manual NG. Ten consecutive OK observations change that position to Automatic Pass; the panel shows its recovery count. **M** remains available for manual review using the saved failure image: agreeing confirms NG, while disagreeing and confirming immediately produces Manual Pass. Cancel, Escape, or closing review leaves live analysis running. Automatic and manual Pass both lock the position for the rest of the cycle and skip all further K-means analysis. A review window opened before automatic recovery cannot overwrite the recovered Pass. Review never opens automatically. The floating **[M] Manual Review** hint sits below the workflow panel after display resizing; very short displays retain M in the bottom shortcut bar.
 7. When at least one case has been discovered and every discovered case passes, request green and show **All cases passed - waiting for base**. Discovery continues: a newly revealed case withdraws readiness until it passes.
 8. A returning base without a carrier confirms the empty station after `absent_tolerance_frames` consecutive processed results (default 5). Close a ready cycle as Completed and mark **Carrier -> Base: cycle ended** done. Clear case memory and arm the next **base -> carrier** transition. If both base and carrier are detected, carrier takes precedence; this cannot rearm or finish a cycle. Base-return confirmation is independent of `result_hold_min_seconds`.
 9. If the base returns before every case passes, record the old cycle as Incomplete and prepare for the next carrier without counting it as completed production. Unknown/blocked frames keep the current cycle. Press **X** to terminate without confirmation, save partial results, clear review and case memory, and wait for another **base -> carrier** transition. Quit/shutdown records an active cycle as Interrupted.
@@ -156,7 +156,7 @@ There is one application, not one process per module. Background capture and inf
 | `C` / `c` | Reset a latched camera alignment error after correcting alignment. |
 | Enter / ESC | Confirm / cancel in the review window. |
 
-Review borders: green = agree with Pass, red = agree with NG, yellow = disagree. Confirmation stores choices for the rejudge CSV. Cancellation restores agreement with the original result. Confirmed manual Pass changes the case result and can make the carrier ready. Confirmed NG remains unresolved until manual recheck. Pending edits do not change a saved decision.
+Review borders: green = agree with Pass, red = agree with NG, yellow = disagree. Confirmation stores choices for the rejudge CSV. Cancellation restores agreement with the original result. Confirmed manual Pass changes the case result and can make the carrier ready. Confirmed NG continues automatic checking and can recover after ten consecutive OK observations or a manual Pass. Pending edits cannot overwrite a position that has already passed.
 
 With the supplied paths, outputs are:
 
@@ -188,13 +188,15 @@ Saving is independent of detection logging and video recording. Older INIs witho
 this section and newly generated default INIs leave it disabled. `output_path`
 is relative to the working directory, like other INI paths.
 
-Each case saves **one unannotated, original-resolution PNG** when its consecutive
-observations first reach a decision: automatic Pass goes to `ok/` (default 10
-passing observations), and Manual check required goes to `ng/` (default 5 NG
-observations). The saved image is the exact crop from the observation that reaches
-the threshold, also retained for review. Short streaks and Unavailable observations
-produce no saved crops. Names contain the session, carrier number, position 01–04
-and frame number. Saving errors are reported without stopping inspection.
+Each case saves **one unannotated, original-resolution PNG per automatic decision**:
+the first Manual check required threshold goes to `ng/` (default 5 NG observations),
+and Automatic Pass goes to `ok/` (default 10 passing observations). A failed case
+that later recovers automatically saves both its original NG example and its
+recovery Pass example, once each. The saved image is the exact threshold crop;
+failure evidence remains available for review until recovery. Short streaks and
+Unavailable observations produce no saved crops. Names contain the session,
+carrier number, position 01–04 and frame number. Saving errors are reported
+without stopping inspection.
 
 The folders describe the automatic decision. A later manual Pass keeps its
 original evidence in `ng/`; it does not create an `ok/` example. Continued frames,

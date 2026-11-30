@@ -212,17 +212,20 @@ class Display:
             if ctx.workflow.active:
                 m_text = "[M] Manual Review"
                 m_size = cv2.getTextSize(m_text, font, 0.75, 2)[0]
-                m_x = dw - m_size[0] - 30
-                m_y = dh // 2
-                overlay2 = display_frame.copy()
                 pad = 8
-                cv2.rectangle(overlay2,
-                              (m_x - pad, m_y - m_size[1] - pad),
-                              (m_x + m_size[0] + pad, m_y + pad),
-                              (0, 0, 0), -1)
-                cv2.addWeighted(overlay2, 0.5, display_frame, 0.5, 0, display_frame)
-                cv2.putText(display_frame, m_text, (m_x, m_y),
-                            font, 0.75, (255, 80, 0), 2, cv2.LINE_AA)
+                m_x = max(pad + 2, dw - m_size[0] - 30)
+                panel_bottom = round(self._workflow_panel_bottom(frame.shape) * dh / frame.shape[0])
+                m_y = max(round(dh * .62), panel_bottom + m_size[1] + pad + 12)
+                # On very short displays the bottom shortcut bar still shows M.
+                if m_y + pad < dh - 38:
+                    overlay2 = display_frame.copy()
+                    cv2.rectangle(overlay2,
+                                  (m_x - pad, m_y - m_size[1] - pad),
+                                  (m_x + m_size[0] + pad, m_y + pad),
+                                  (0, 0, 0), -1)
+                    cv2.addWeighted(overlay2, 0.5, display_frame, 0.5, 0, display_frame)
+                    cv2.putText(display_frame, m_text, (m_x, m_y),
+                                font, 0.75, (255, 80, 0), 2, cv2.LINE_AA)
 
             cv2.imshow(window_name, display_frame)
 
@@ -311,6 +314,15 @@ class Display:
         except Exception as e:
             print(f"Fullscreen toggle error: {e}")
 
+    def _workflow_panel_bottom(self, frame_shape):
+        """Share the card's lower edge with hints drawn after display resizing."""
+        height, width = frame_shape[:2]
+        scale = max(.40, min(2.0, width / 1920, height / 1080))
+        y = 10 + max(62, round(88 * scale)) + max(5, round(8 * scale))
+        content_height = (max(58, round(92 * scale)) +
+                          max(24, round(48 * scale)) * (len(self.context.workflow.panel.steps) + 4) + 8)
+        return y + min(max(0, height - y - 10), content_height)
+
     def _draw_workflow_panel(self, frame, current_status=None):
         """Draw tower/time information above the top-right workflow card."""
         workflow = self.context.workflow.panel
@@ -325,10 +337,7 @@ class Display:
         x = width - panel_width - 10
         status_y = 10
         y = status_y + status_height + gap
-        panel_height = min(
-            max(0, height - y - 10),
-            header_height + row_height * (len(steps) + 4) + 8,
-        )
+        panel_height = self._workflow_panel_bottom(frame.shape) - y
 
         tower_status = (
             current_status
@@ -477,7 +486,7 @@ class Display:
             if top + row_height > y + panel_height:
                 break
             color = (PANEL_GREEN if label in ('Automatic Pass', 'Manual Pass') else
-                     (0, 0, 255) if label in ('Manual check required', 'Confirmed NG') else PANEL_MUTED)
+                     (0, 0, 255) if label.startswith(('Manual check required', 'Confirmed NG')) else PANEL_MUTED)
             text(f'Position {index + 1:02}: {label}', x + 14,
                  top + max(18, round(32 * scale)), color, max(.29, .56 * scale))
 

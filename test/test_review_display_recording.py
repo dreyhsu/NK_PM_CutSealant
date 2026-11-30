@@ -69,7 +69,7 @@ def test_unconfirmed_window_does_not_erase_committed_review_decisions(processor)
 
 
 @pytest.mark.parametrize('dismissal', ['cancel', 'close'])
-def test_cancel_or_window_close_requires_m_without_popup_loop(rig, monkeypatch, dismissal):
+def test_cancel_or_window_close_keeps_rechecking_without_popup_loop(rig, monkeypatch, dismissal):
     rig.judge.return_value = 'NG'
     for _ in range(5):
         workflow = rig.feed((2,))
@@ -92,12 +92,38 @@ def test_cancel_or_window_close_requires_m_without_popup_loop(rig, monkeypatch, 
     rig.p._handle_key(13, *rig.state)
     assert workflow.positions[2].status == 'NG'
     rig.judge.return_value = 'Pass'
-    for _ in range(10):
+    for _ in range(9):
         rig.feed((2,))
     assert workflow.positions[2].status == 'NG'
+    assert workflow.positions[2].pass_streak == 9
     rig.p._handle_key(ord('m'), *rig.state)
     window.sealant_states[0]['user_agrees'] = False
     assert rig.p._handle_key(13, *rig.state)[0] == 'Pass'
+
+
+def test_automatic_recovery_while_review_open_cannot_be_overwritten_by_old_ng(rig):
+    rig.judge.return_value = 'NG'
+    for _ in range(5):
+        workflow = rig.feed((1,))
+    rig.p._handle_key(ord('M'), *rig.state)
+    window = rig.p.manual_review_window
+    failure = window.sealant_crops[0].copy()
+    # Confirm NG first, then allow the live analysis to recover it.
+    rig.p._handle_key(13, *rig.state)
+    assert workflow.positions[1].status == 'NG'
+    rig.p._handle_key(ord('M'), *rig.state)
+    rig.judge.return_value = 'Pass'
+    for _ in range(10):
+        rig.feed((1,), image=np.full_like(rig.p.current_raw_frame, 255))
+    case = workflow.positions[1]
+    assert case.passed and case.decision_source == 'automatic'
+    assert np.array_equal(window.sealant_crops[0], failure)
+    assert rig.p._handle_key(13, *rig.state)[0] == 'Pass'
+    assert case.passed and case.decision_source == 'automatic'
+    calls = rig.judge.call_count
+    for _ in range(3):
+        rig.feed((1,))
+    assert rig.judge.call_count == calls
 
 
 def test_later_failures_keep_evidence_and_require_another_m_press(rig):

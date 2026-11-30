@@ -4,6 +4,7 @@ from unittest.mock import Mock
 
 import numpy as np
 import pytest
+import cv2
 
 
 @pytest.mark.parametrize('include_case', [True, False])
@@ -261,7 +262,7 @@ def test_interruption_resets_pass_streak_without_latching_failure(rig, interrupt
     assert case.pass_streak == 1
 
 
-def test_fifth_ng_requires_review_and_cannot_be_cleared_automatically(rig):
+def test_failed_position_keeps_analyzing_and_can_recover_after_ten_passes(rig):
     rig.judge.return_value = 'NG'
     for _ in range(4):
         workflow = rig.feed((2,))
@@ -274,11 +275,59 @@ def test_fifth_ng_requires_review_and_cannot_be_cleared_automatically(rig):
     evidence = case.crop.copy()
     calls = rig.judge.call_count
     rig.judge.return_value = 'Pass'
-    for _ in range(10):
+    for _ in range(9):
         rig.feed((2,), image=np.full_like(rig.p.current_raw_frame, 255))
     assert case.status == 'REVIEW' and not workflow.ready
-    assert rig.judge.call_count == calls
+    assert rig.judge.call_count == calls + 9
+    assert case.pass_streak == 9
+    assert case.label(10) == 'Manual check required (9/10 OK)'
     assert np.array_equal(case.crop, evidence)
+    rig.feed((2,), image=np.full_like(rig.p.current_raw_frame, 255))
+    assert case.passed and case.decision_source == 'automatic'
+    assert workflow.ready and rig.state[0] == 'Pass'
+    assert np.all(case.crop == 255)
+    calls = rig.judge.call_count
+    rig.judge.return_value = 'NG'
+    for _ in range(5):
+        rig.feed((2,))
+    assert case.passed and rig.judge.call_count == calls
+
+
+def test_passed_position_skips_real_kmeans_for_the_rest_of_the_cycle(rig, monkeypatch):
+    from cutsealant.inspection import SealantInspector
+    monkeypatch.setattr(rig.p.inspection, 'observe',
+                        SealantInspector.observe.__get__(rig.p.inspection))
+    kmeans = Mock(wraps=cv2.kmeans)
+    monkeypatch.setattr(cv2, 'kmeans', kmeans)
+    image = np.zeros((200, 200, 3), np.uint8)
+    image[121:124, 21:24] = 100
+    image[125:136, 25:44] = 255
+    for _ in range(10):
+        workflow = rig.feed((0,), image=image)
+    assert workflow.ready and kmeans.call_count == 10
+    for _ in range(5):
+        rig.feed((0,), image=np.zeros_like(image))
+    assert workflow.ready and kmeans.call_count == 10
+
+
+@pytest.mark.parametrize('interruption', ['NG', 'Unavailable', 'missing'])
+def test_failed_position_recovery_still_needs_consecutive_passes(rig, interruption):
+    rig.judge.return_value = 'NG'
+    for _ in range(5):
+        workflow = rig.feed((0,))
+    rig.judge.return_value = 'Pass'
+    for _ in range(9):
+        rig.feed((0,))
+    rig.judge.return_value = interruption
+    rig.feed(()) if interruption == 'missing' else rig.feed((0,))
+    case = workflow.positions[0]
+    assert case.needs_review and case.pass_streak == 0
+    rig.judge.return_value = 'Pass'
+    for _ in range(9):
+        rig.feed((0,))
+    assert case.needs_review and not workflow.ready
+    rig.feed((0,))
+    assert workflow.ready
 
 
 def test_thresholds_are_configurable(rig):

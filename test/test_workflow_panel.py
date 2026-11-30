@@ -2,6 +2,7 @@ from types import SimpleNamespace
 
 import cv2
 import numpy as np
+import pytest
 
 from cutsealant.display import Display
 from cutsealant.workflow import WORKFLOW_STEPS, WorkflowPanelState
@@ -164,3 +165,41 @@ def test_panel_displays_all_position_statuses(rig, monkeypatch):
     rig.p.display._draw_workflow_panel(np.zeros((1080, 1920, 3), np.uint8), 'NG')
     assert {'Position 01: Checking 0/10', 'Position 02: Manual check required',
             'Position 03: Confirmed NG', 'Position 04: Manual Pass'} <= set(labels)
+
+
+@pytest.mark.parametrize('width,height,fit', [(1920, 1080, False), (1344, 756, False),
+                                           (1920, 1080, True)])
+def test_manual_review_hint_sits_below_panel_after_resizing(processor, monkeypatch, width, height, fit):
+    from cutsealant.display import PANEL_BG
+    processor.workflow.active = True
+    processor.workflow.panel.uses_base = True
+    processor.fit_screen_mode = fit
+    processor.cached_screen_size = (1280, 800)
+    rectangles, hints, shown = [], [], []
+    rectangle = cv2.rectangle
+    put_text = cv2.putText
+
+    def capture_rectangle(image, start, end, color, *args, **kwargs):
+        if color == PANEL_BG:
+            rectangles.append((start, end))
+        return rectangle(image, start, end, color, *args, **kwargs)
+
+    def capture_text(image, text, position, font, scale, color, thickness, *args, **kwargs):
+        if text == '[M] Manual Review':
+            hints.append((position, cv2.getTextSize(text, font, scale, thickness)[0][1]))
+        return put_text(image, text, position, font, scale, color, thickness, *args, **kwargs)
+
+    monkeypatch.setattr(cv2, 'rectangle', capture_rectangle)
+    monkeypatch.setattr(cv2, 'putText', capture_text)
+    monkeypatch.setattr(cv2, 'imshow', lambda name, image: shown.append(image))
+    image = np.zeros((height, width, 3), np.uint8)
+    processor.display._draw_workflow_panel(image, 'Tracking')
+    # The second background rectangle is the workflow card below the tower card.
+    panel_bottom = rectangles[1][1][1]
+    processor._display_frame(image, 'fake')
+    assert len(hints) == len(shown) == 1
+    (x, baseline), text_height = hints[0]
+    output_height, output_width = shown[0].shape[:2]
+    assert baseline - text_height - 8 > panel_bottom * output_height / height
+    assert baseline + 8 < output_height - 30
+    assert 0 < x < output_width

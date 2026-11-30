@@ -47,17 +47,19 @@ Each position remembers its relative/absolute box, counters, decision source, la
 | Checking | NG | Increment NG streak; clear Pass streak; at threshold latch Manual check required and save failure evidence; press M to review. |
 | Checking | Missing/Unavailable case | Reset that case's streaks; retain position membership. |
 | Checking | Carrier/base hidden, case visible | Continue the case's own streak using the remembered carrier outline. |
-| Manual check required / Confirmed NG | Automatic observation | No change; manual decision is required. |
-| Failed position in review | Agree with NG, then Confirm | Confirmed NG; M is required to recheck. |
+| Manual check required / Confirmed NG | Detected case | Continue analysis; ten consecutive Pass observations recover to Automatic Pass; keep the failure image until recovery. |
+| Failed position in review | Agree with NG, then Confirm | Confirmed NG; automatic analysis continues and M remains available. |
 | Failed position in review | Disagree with NG, then Confirm | Latch Manual Pass immediately. |
 | Failed position in review | Cancel / Escape / close window | Remain unresolved; M reopens review. |
 | Automatic Pass / Manual Pass | Any later covering or observation | Preserve Pass and skip further quality judgment. |
 
 Defaults in `[DETECTION_SETTINGS]`: `case_pass_consecutive_frames=10`, `case_fail_consecutive_frames=5`. Each case counts independently and retains Pass once reached; the carrier passes when every discovered case passes. Both thresholds must be positive integers. Missing keys in older INI files receive these defaults. The active cycle ignores the legacy `expected_case_count` requirement and discovers positions until departure; it never treats zero positions as ready.
 
+Missing/Unavailable observations reset recovery streaks on failed positions too. A failed case retains its original NG threshold image during repeated analysis; automatic recovery replaces the in-memory evidence with the passing threshold crop and optionally saves one OK image. Passed positions never run K-means again during that cycle.
+
 ## Review and controls
 
-Only one review window is open at a time. It displays immutable crops from each position's failure frame, even if those failures occurred on different frames. Other cases keep checking. Review opens only when the operator presses M, showing unresolved failed positions in ascending position order. New failures retain their own evidence for the next M request. Confirming, cancelling or closing review never opens another popup automatically. Review labels use stable Position 01–04 IDs.
+Only one review window is open at a time. It displays immutable crops from each position's failure frame, even if those failures occurred on different frames. Every detected position that has not passed keeps checking, including positions shown in review. If a position recovers automatically while its old review window is open, confirming that old review cannot change its Pass. Review opens only when the operator presses M, showing unresolved failed positions in ascending position order. New failures retain their own evidence for the next M request. Confirming, cancelling or closing review never opens another popup automatically. Review labels use stable Position 01–04 IDs. The floating M hint is placed below the workflow card using its displayed size; on short displays M remains in the bottom shortcut bar.
 
 A single `cv2.waitKey()` call in the main loop supplies all keyboard events. Review receives Enter/Escape events from that handler; X and Q take priority over unconfirmed edits. The handler also runs when no inference result arrives. Termination closes review, clears queued actions and buffered results, resets arrival state, and requests steady yellow. M reopens unresolved failed positions; C resets alignment errors; Q exits. Existing screenshot, recording, display and tower-retry controls remain supported.
 

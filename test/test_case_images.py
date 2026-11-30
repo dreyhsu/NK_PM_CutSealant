@@ -60,6 +60,27 @@ def test_disabled_crop_saving_writes_nothing(rig, tmp_path):
     assert not (tmp_path / 'crops').exists()
 
 
+def test_failed_case_keeps_first_ng_crop_and_saves_recovered_pass_once(rig, tmp_path):
+    root = tmp_path / 'crops'
+    rig.p.case_crop_config = {'enabled': True, 'output_path': str(root)}
+    rig.judge.return_value = 'NG'
+    for _ in range(8):
+        workflow = rig.feed((0,))
+    ng = list((root / 'ng').glob('*.png'))
+    assert len(ng) == 1
+    original_ng = ng[0].read_bytes()
+    rig.judge.return_value = 'Pass'
+    recovery = np.full((200, 200, 3), 180, np.uint8)
+    for _ in range(15):
+        rig.feed((0,), image=recovery)
+    ok = list((root / 'ok').glob('*.png'))
+    assert workflow.ready and len(ok) == 1
+    assert len(list(root.rglob('*.png'))) == 2
+    assert ng[0].read_bytes() == original_ng
+    assert np.all(cv2.imread(str(ok[0])) == 180)
+    assert workflow.positions[0].evidence_frame == 18
+
+
 def test_unavailable_observations_never_save_quality_crops(rig, tmp_path):
     rig.p.case_crop_config = {'enabled': True, 'output_path': str(tmp_path / 'crops')}
     rig.judge.return_value = 'Unavailable'

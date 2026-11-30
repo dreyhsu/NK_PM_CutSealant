@@ -125,14 +125,16 @@ class CasePosition:
         return self.status in ('REVIEW', 'NG')
 
     def reset_streaks(self):
-        if self.status == 'CHECKING':
+        if not self.passed:
             self.pass_streak = self.fail_streak = 0
 
     def label(self, threshold):
         if self.passed:
             return 'Manual Pass' if self.decision_source == 'manual' else 'Automatic Pass'
-        return {'REVIEW': 'Manual check required', 'NG': 'Confirmed NG'}.get(
-            self.status, f'Checking {self.pass_streak}/{threshold}')
+        if self.needs_review:
+            label = 'Confirmed NG' if self.status == 'NG' else 'Manual check required'
+            return f'{label} ({self.pass_streak}/{threshold} OK)' if self.pass_streak else label
+        return f'Checking {self.pass_streak}/{threshold}'
 
     def record(self):
         return {'position_id': f'{self.index + 1:02}', 'index': self.index,
@@ -415,29 +417,35 @@ class InspectionWorkflow:
             if index not in self.positions:
                 self.positions[index] = CasePosition(index, relative, bbox)
             case = self.positions[index]
-            # Preserve the frame that caused manual checking, and all final evidence.
-            if case.status != 'CHECKING':
+            # Pass is final for this cycle. Every other detected position keeps
+            # receiving observations, including those awaiting manual review.
+            if case.passed:
                 continue
+            was_failed = case.needs_review
             observation = ctx.inspection.observe(frame, bbox)
             case.observation = observation
             if observation == 'Unavailable':
                 case.reset_streaks()
                 continue
-            case.relative_bbox, case.bbox, case.confidence = relative, bbox, confidence
-            case.crop = frame[bbox[1]:bbox[3], bbox[0]:bbox[2]].copy()
-            case.evidence_frame = ctx.frame_count
             if observation == 'Pass':
                 case.pass_streak += 1
                 case.fail_streak = 0
-                if case.pass_streak >= ctx.detection_config.get('case_pass_consecutive_frames', 10):
-                    case.status, case.decision_source = 'PASS', 'automatic'
-                    self._save_case_crop(case, 'ok')
             else:
                 case.fail_streak += 1
                 case.pass_streak = 0
-                if case.fail_streak >= ctx.detection_config.get('case_fail_consecutive_frames', 5):
-                    case.status = 'REVIEW'
-                    self._save_case_crop(case, 'ng')
+            passed = case.pass_streak >= ctx.detection_config.get('case_pass_consecutive_frames', 10)
+            # Keep failure evidence available for review while rechecking. A
+            # recovered automatic Pass receives its own threshold-frame crop.
+            if not was_failed or passed:
+                case.relative_bbox, case.bbox, case.confidence = relative, bbox, confidence
+                case.crop = frame[bbox[1]:bbox[3], bbox[0]:bbox[2]].copy()
+                case.evidence_frame = ctx.frame_count
+            if passed:
+                case.status, case.decision_source = 'PASS', 'automatic'
+                self._save_case_crop(case, 'ok')
+            elif not was_failed and case.fail_streak >= ctx.detection_config.get('case_fail_consecutive_frames', 5):
+                case.status = 'REVIEW'
+                self._save_case_crop(case, 'ng')
         for index, case in self.positions.items():
             if index not in candidates:
                 case.reset_streaks()
