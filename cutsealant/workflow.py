@@ -145,12 +145,48 @@ class InspectionWorkflow:
         self.last_processed_frame = None
         self.needs_stability = False
         self.carrier_missing = False
+        self.carrier_box = None
+        self.base_centroid = None
         self.cycle_logger = None
         self.audit_session_id = datetime.now().strftime('%Y%m%d_%H%M%S_%f')
 
     @property
     def ready(self):
         return bool(self.positions) and all(case.passed for case in self.positions.values())
+
+    def presence_box(self, categories, boxes):
+        """Use the base as the cycle anchor; legacy models use the carrier."""
+        ctx = self.context
+        if 'base' not in ctx.class_map:
+            return ctx._check_correct_carrier(categories, boxes)
+        bases = [box for box, category in zip(boxes, categories)
+                 if category == ctx.class_map['base']
+                 and box[2] > box[0] and box[3] > box[1]]
+        return max(bases, key=lambda box: float(box[2] - box[0]) *
+                   float(box[3] - box[1]), default=None)
+
+    @staticmethod
+    def _centroid(box):
+        return [(int(box[0]) + int(box[2])) // 2,
+                (int(box[1]) + int(box[3])) // 2]
+
+    def _track_carrier_box(self, categories, boxes, anchor):
+        """Remember the full outline, translating it with the base during a cycle."""
+        detected = self.context._check_correct_carrier(categories, boxes)
+        if 'base' not in self.context.class_map:
+            self.carrier_box = None if detected is None else list(map(int, detected))
+            return self.carrier_box
+        centroid = self._centroid(anchor)
+        if detected is not None and (not self.active or self.carrier_box is None):
+            self.carrier_box = list(map(int, detected))
+        elif self.carrier_box is not None and self.base_centroid is not None:
+            # A hand can shrink or hide the carrier detection. Keep its stable
+            # quadrant geometry and follow only translation of the base.
+            dx, dy = np.array(centroid) - self.base_centroid
+            x1, y1, x2, y2 = self.carrier_box
+            self.carrier_box = [int(x1 + dx), int(y1 + dy), int(x2 + dx), int(y2 + dy)]
+        self.base_centroid = centroid
+        return self.carrier_box
 
     @staticmethod
     def position_index(carrier, box):
@@ -190,6 +226,7 @@ class InspectionWorkflow:
             ctx.logger.log_state_change('CAMERA_ERROR', 'WAITING', 'operator_reset_c_key')
         ctx.detection_state = 'WAITING'
         ctx.camera_error_start_time = ctx.absent_frame_count = 0
+        self.carrier_box = self.base_centroid = None
         self.panel.reset()
         return ctx._call_light_once('Standby')
 
@@ -200,18 +237,20 @@ class InspectionWorkflow:
     def _handle_objects_present(self, frame, raw_frame, boxes, categories, sealant_boxes, scores,
                                 current_status, stop_time, previous_centroid):
         ctx = self.context
-        ctx.absent_frame_count = 0
         if ctx.detection_state == 'CAMERA_ERROR':
             return current_status, 0, previous_centroid
+        anchor = self.presence_box(categories, boxes)
+        if anchor is None:
+            return self._handle_objects_absent(current_status, stop_time, previous_centroid)
+        ctx.absent_frame_count = 0
         if not self.active:
             return self._check_detection_trigger(frame, raw_frame, boxes, categories,
                                                  sealant_boxes, scores, current_status,
                                                  stop_time, previous_centroid)
         if self.last_processed_frame == ctx.frame_count:
             return current_status, stop_time, previous_centroid
-        carrier = ctx._check_correct_carrier(categories, boxes)
-        centroid = [(int(carrier[0]) + int(carrier[2])) // 2,
-                    (int(carrier[1]) + int(carrier[3])) // 2]
+        carrier = self._track_carrier_box(categories, boxes, anchor)
+        centroid = self._centroid(anchor)
         moving = np.linalg.norm(np.array(centroid) - previous_centroid) >= ctx.detection_config['distance_threshold_pixels']
         self.carrier_missing = False
         if moving or self.needs_stability:
@@ -229,11 +268,15 @@ class InspectionWorkflow:
     def _check_detection_trigger(self, frame, raw_frame, boxes, categories, sealant_boxes, scores,
                                  current_status, stop_time, previous_centroid):
         ctx = self.context
-        carrier = ctx._check_correct_carrier(categories, boxes)
-        if carrier is None or ctx.detection_state == 'CAMERA_ERROR':
+        anchor = self.presence_box(categories, boxes)
+        if anchor is None or ctx.detection_state == 'CAMERA_ERROR':
             return current_status, 0, previous_centroid
-        centroid = [(int(carrier[0]) + int(carrier[2])) // 2,
-                    (int(carrier[1]) + int(carrier[3])) // 2]
+        carrier = self._track_carrier_box(categories, boxes, anchor)
+        centroid = self._centroid(anchor)
+        # The base establishes presence, but case quadrants require a carrier
+        # outline seen at least once for this arrival.
+        if carrier is None:
+            return current_status, 0, centroid
         h, w = frame.shape[:2]
         distance = np.linalg.norm(np.array(centroid) - previous_centroid)
         if centroid[1] <= h / 2 or distance >= ctx.detection_config['distance_threshold_pixels']:
@@ -244,13 +287,14 @@ class InspectionWorkflow:
         cfg = ctx.camera_health_config
         roi = [int(cfg.get('roi_x_ratio', .25) * w), int(cfg.get('roi_y_ratio', .25) * h),
                int(cfg.get('roi_w_ratio', .5) * w), int(cfg.get('roi_h_ratio', .5) * h)]
-        if not (roi[0] <= centroid[0] <= roi[0] + roi[2] and roi[1] <= centroid[1] <= roi[1] + roi[3]):
+        carrier_centroid = self._centroid(carrier)
+        if not (roi[0] <= carrier_centroid[0] <= roi[0] + roi[2] and roi[1] <= carrier_centroid[1] <= roi[1] + roi[3]):
             ctx.detection_state = 'CAMERA_ERROR'
             ctx.camera_error_start_time = ctx.clock.time()
             if ctx.logger:
                 ctx.logger.log_state_change('WAITING', 'CAMERA_ERROR', 'carrier_centroid_outside_roi')
                 ctx.logger.log_system_event('camera_misalignment_detected', {
-                    'centroid': centroid, 'roi': dict(zip(('x', 'y', 'w', 'h'), roi))})
+                    'centroid': carrier_centroid, 'roi': dict(zip(('x', 'y', 'w', 'h'), roi))})
             return ctx._call_light_once('Standby'), 0, centroid
         self.active = True
         self.positions.clear()
@@ -393,6 +437,7 @@ class InspectionWorkflow:
                     return ctx._call_light_once('Standby'), 0, [0, 0]
                 self.update_panel(False)
         elif ctx.detection_state != 'CAMERA_ERROR' and ctx.absent_frame_count >= tolerance:
+            self.carrier_box = self.base_centroid = None
             current_status = ctx._call_light_once('Standby') if current_status != 'Standby' else current_status
         return current_status, 0, [0, 0]
 
@@ -434,6 +479,7 @@ class InspectionWorkflow:
         self.positions.clear()
         self.last_processed_frame = None
         self.needs_stability = self.carrier_missing = False
+        self.carrier_box = self.base_centroid = None
         self.state = InspectionState(carrier_count=ctx.carrier_count)
         self.panel.reset()
         self.panel.message = f'Cycle {outcome.lower()}'
@@ -447,5 +493,6 @@ class InspectionWorkflow:
         self.finalize('Terminated')
         if self.context.detection_state == 'CAMERA_ERROR':
             return current_status
+        self.carrier_box = self.base_centroid = None
         self._reset_streaks()
         return self.context._call_light_once('Standby')

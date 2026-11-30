@@ -443,15 +443,9 @@ class SafeVideoProcessor:
                 last_display_frame = raw_frame
                 sealant_boxes = []
 
-                # Process detections
-                if len(categories) > 0 and self.class_map['carrier'] in categories:
-                    correct_carrier_box = self._check_correct_carrier(categories, boxes)
-                    if correct_carrier_box is not None:
-                        sealant_boxes = self._draw_detections(frame, boxes, categories, correct_carrier_box)
-
-                # === NEW: Enhanced detection logic with state machine ===
-                detected_classes = set(categories)
-                carrier_present = self.class_map['carrier'] in detected_classes
+                # Base detections own arrival/departure when the model has that
+                # class. A blocked carrier outline must not end the cycle.
+                carrier_present = self.workflow.presence_box(categories, boxes) is not None
                 case_count = sum(
                     1 for category in categories
                     if category == self.class_map['case']
@@ -478,6 +472,9 @@ class SafeVideoProcessor:
                     )
 
                 self.workflow.update_panel(carrier_present, case_count)
+                correct_carrier_box = self.workflow.carrier_box
+                if correct_carrier_box is not None:
+                    self._draw_detections(frame, boxes, categories, correct_carrier_box)
                 self._add_ui_elements(frame, current_status)
 
                 # Record after all inference annotations, including workflow.

@@ -3,6 +3,7 @@ from pathlib import Path
 import runpy
 import subprocess
 import sys
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import cv2
@@ -126,6 +127,50 @@ def test_two_carrier_sequence_pass_then_manual_ng(rig, monkeypatch):
     assert not workflow.active
     assert rig.p.rejudge_logger.write_records.call_count == 2
     rig.p.statistics_logger.log_detection.assert_called_once()
+
+
+def test_main_loop_uses_base_through_carrier_occlusion_departure_and_next_arrival(
+        processor, frame, monkeypatch):
+    monkeypatch.setattr(processor, 'initialize', Mock(return_value=True))
+    monkeypatch.setattr(processor, 'start_threads', Mock())
+    monkeypatch.setattr(processor, '_call_light_once', Mock(side_effect=lambda s: s))
+    monkeypatch.setattr(processor.inspection, 'observe', Mock(return_value='Pass'))
+    processor.class_map = {'carrier': 0, 'case': 1, 'base': 2}
+    processor.display_config = {'window_name': 'fake'}
+    processor.config_manager = Mock()
+    processor.recording_config = {'record_type': 'raw'}
+    processor.statistics_logger = Mock()
+    processor.rejudge_logger = Mock()
+    now = [100.0]
+    processor.clock = SimpleNamespace(time=lambda: now[0])
+    carrier, base, case = [10, 110, 190, 190], [10, 170, 190, 190], [20, 120, 50, 140]
+    arrivals = [(np.array([carrier, base, case]), np.array([0, 2, 1]))]*26
+    occluded = [(np.array([base]), np.array([2]))]*12
+    departed = [(np.array([carrier, case]), np.array([0, 1]))]*5
+    next_arrival = arrivals[:17]
+    results = iter(arrivals + occluded + departed + next_arrival)
+    snapshots = []
+
+    def pump(_):
+        result = next(results, None)
+        if result is None:
+            return ord('q')
+        boxes, categories = result
+        now[0] += .25
+        processor.result_queue.put((frame.copy(), boxes, np.full(len(boxes), .9), categories))
+        return 255
+
+    def display(*_):
+        snapshots.append((processor.workflow.active, processor.workflow.ready,
+                          processor.carrier_count, processor.detection_state))
+
+    monkeypatch.setattr(cv2, 'waitKey', pump)
+    monkeypatch.setattr(processor, '_display_frame', display)
+    assert processor.run()
+    assert snapshots[25] == snapshots[37] == (True, True, 1, 'RESULT_HOLD')
+    assert snapshots[42] == (False, False, 1, 'WAITING')
+    assert snapshots[-1] == (True, False, 2, 'INSPECTING')
+    processor.statistics_logger.log_detection.assert_called_once()
 
 
 def test_inspection_snapshot_does_not_alias_mutable_state(processor, frame, monkeypatch):

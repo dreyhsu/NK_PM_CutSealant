@@ -103,15 +103,16 @@ class Display:
         ctx = self.context
         sealant_boxes = []
 
+        # The workflow retains this outline when the carrier is occluded.
+        x1, y1, x2, y2 = map(int, correct_carrier_box)
+        cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
+
         for i, (box, category) in enumerate(zip(boxes, categories)):
             color = (0, 255, 0) if category == ctx.class_map['carrier'] else (255, 0, 0)
 
-            # Only draw carrier if it's the correct one
+            # The selected (possibly remembered) carrier is drawn above.
             if category == ctx.class_map['carrier']:
-                if np.array_equal(box, correct_carrier_box):
-                    cv2.rectangle(frame, (box[0], box[1]), (box[2], box[3]), color, 2)
-                    #cv2.putText(frame, 'carrier', (box[0], box[1]-10),
-                    #           cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 1, cv2.LINE_AA)
+                continue
             elif category == ctx.class_map['case']:
                 index = ctx.workflow.position_index(correct_carrier_box, box)
                 if index is None:

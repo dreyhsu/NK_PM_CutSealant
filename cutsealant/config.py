@@ -296,6 +296,8 @@ class ConfigManager:
             raise ValueError('CLASSES must define case (or legacy sealant) and carrier')
         if classes['case'] == classes['carrier']:
             raise ValueError('CLASSES case and carrier must have different IDs')
+        if 'base' in classes and classes['base'] in (classes['case'], classes['carrier']):
+            raise ValueError('CLASSES base must have a different ID from case and carrier')
         return classes
 
     def get_logging_config(self):

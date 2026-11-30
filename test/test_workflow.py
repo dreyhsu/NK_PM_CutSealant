@@ -10,7 +10,8 @@ import pytest
 def test_retrained_model_inspects_only_case_class(rig, frame, include_case):
     rig.p.class_map = {'case': 0, 'cover': 1, 'base': 2, 'carrier': 3}
     boxes = np.array([[10, 110, 190, 190], [120, 120, 150, 140],
-                      [20, 160, 50, 180]], dtype=np.int32)
+                      [10, 170, 190, 190]], dtype=np.int32)
+    rig.state[2] = [100, 180]
     categories = np.array([3, 1, 2])
     if include_case:
         boxes = np.vstack([boxes, [20, 120, 50, 140]])
@@ -49,6 +50,139 @@ def test_each_discovered_case_needs_ten_consecutive_passes(rig, slots):
     assert rig.state[0] == 'Pass'
     assert all(c.decision_source == 'automatic' for c in workflow.positions.values())
     rig.p.statistics_logger.log_detection.assert_not_called()
+
+
+def test_base_required_for_arrival_when_configured(base_rig):
+    rig = base_rig
+    for _ in range(25):
+        workflow = rig.feed((0,), base_visible=False)
+    assert not workflow.active and rig.p.carrier_count == 0
+    rig.judge.assert_not_called()
+
+
+def test_base_arrival_waits_for_first_carrier_outline(base_rig):
+    rig = base_rig
+    for _ in range(25):
+        workflow = rig.feed((0,), carrier_visible=False)
+    assert not workflow.active and workflow.carrier_box is None
+    rig.judge.assert_not_called()
+    for _ in range(16):
+        rig.feed((0,))
+    assert workflow.active and workflow.positions[0].pass_streak == 1
+
+
+def test_base_keeps_inspecting_cases_while_carrier_is_blocked(base_rig):
+    rig = base_rig
+    workflow = rig.feed(())
+    for _ in range(9):
+        rig.feed(carrier_visible=False)
+    assert not workflow.ready
+    assert all(c.pass_streak == 9 for c in workflow.positions.values())
+    rig.feed(carrier_visible=False)
+    assert workflow.ready and rig.state[0] == 'Pass'
+    assert all(c.passed for c in workflow.positions.values())
+    assert rig.p.carrier_count == 1 and rig.p.absent_frame_count == 0
+
+
+def test_base_prevents_departure_when_whole_carrier_and_cases_are_blocked(base_rig):
+    rig = base_rig
+    for _ in range(10):
+        workflow = rig.feed()
+    calls = rig.judge.call_count
+    rig.now[0] += 3
+    for _ in range(20):
+        rig.feed((), carrier_visible=False)
+    assert workflow.active and workflow.ready
+    assert not workflow.carrier_missing and not workflow.needs_stability
+    assert rig.state[0] == 'Pass' and rig.p.carrier_count == 1
+    assert rig.judge.call_count == calls
+    rig.p.statistics_logger.log_detection.assert_not_called()
+
+
+def test_carrier_box_changes_do_not_reset_base_tracking_or_case_positions(base_rig):
+    rig = base_rig
+    workflow = rig.feed()
+    for _ in range(9):
+        # Partial carrier box would otherwise move the centroid and quadrants.
+        rig.feed(carrier_box=[110, 150, 190, 190])
+    assert workflow.ready and set(workflow.positions) == {0, 1, 2, 3}
+    assert workflow.carrier_box == [10, 110, 190, 190]
+    assert rig.judge.call_count == 40
+
+
+def test_remembered_outline_follows_base_translation_without_visible_carrier(base_rig):
+    rig = base_rig
+    workflow = rig.feed((3,))
+    rig.feed((3,), shift=2, carrier_visible=False)
+    assert workflow.carrier_box == [12, 110, 192, 190]
+    assert workflow.positions[3].pass_streak == 2
+    rig.feed((3,), shift=17, carrier_visible=False)
+    assert workflow.carrier_box == [27, 110, 207, 190]
+    assert workflow.positions[3].pass_streak == 0
+    assert workflow.needs_stability
+
+
+def test_base_departure_closes_even_if_carrier_detector_lingers_and_next_arrival_is_new(base_rig):
+    rig = base_rig
+    for _ in range(10):
+        workflow = rig.feed((0, 3))
+    rig.now[0] += 2
+    for _ in range(4):
+        rig.feed((0, 3), base_visible=False)
+    assert workflow.active
+    rig.feed((0, 3), base_visible=False)
+    assert not workflow.active and workflow.panel.complete
+    assert workflow.carrier_box is None and workflow.base_centroid is None
+    rig.p.statistics_logger.log_detection.assert_called_once()
+    for _ in range(16):
+        rig.feed((1,))
+    assert not workflow.active
+    rig.feed((1,))
+    assert workflow.active and rig.p.carrier_count == 2
+    assert set(workflow.positions) == {1}
+    assert workflow.positions[1].pass_streak == 1
+
+
+def test_early_base_loss_preserves_cycle_and_requires_stability(base_rig):
+    rig = base_rig
+    workflow = rig.feed((0,))
+    for _ in range(6):
+        rig.feed((0,), base_visible=False)
+    assert workflow.active and workflow.carrier_missing
+    assert workflow.positions[0].pass_streak == 0
+    for _ in range(16):
+        rig.feed((0,), carrier_visible=False)
+    assert workflow.positions[0].pass_streak == 0
+    rig.feed((0,), carrier_visible=False)
+    assert workflow.positions[0].pass_streak == 1
+    assert rig.p.carrier_count == 1
+
+
+def test_each_case_counts_independently_and_all_must_pass_with_base(base_rig):
+    rig = base_rig
+    for _ in range(9):
+        workflow = rig.feed((0, 1))
+    rig.judge.side_effect = lambda frame, box: 'Pass' if box[0] < 100 else 'NG'
+    rig.feed((0, 1))
+    assert workflow.positions[0].passed
+    assert workflow.positions[1].pass_streak == 0 and not workflow.ready
+    rig.judge.side_effect = None
+    for _ in range(9):
+        rig.feed((0, 1), carrier_visible=False)
+    assert workflow.positions[1].pass_streak == 9 and not workflow.ready
+    rig.feed((0, 1), carrier_visible=False)
+    assert workflow.ready and rig.state[0] == 'Pass'
+    assert rig.judge.call_count == 30
+
+
+def test_termination_clears_base_geometry_before_next_cycle(base_rig):
+    rig = base_rig
+    workflow = rig.feed((0,))
+    rig.p._handle_key(ord('X'), *rig.state)
+    for _ in range(25):
+        rig.feed((0,), carrier_visible=False)
+    assert not workflow.active and workflow.carrier_box is None
+    assert rig.p.carrier_count == 1
 
 
 def test_zero_cases_cannot_pass_or_close(rig):

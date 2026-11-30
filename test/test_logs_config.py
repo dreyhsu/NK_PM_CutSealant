@@ -69,6 +69,8 @@ def test_legacy_model_class_names_remain_compatible(tmp_path):
     'carrier = 3\ncover = 1',
     'case = 0',
     'case = 0\ncarrier = 0',
+    'case = 0\ncarrier = 3\nbase = 0',
+    'case = 0\ncarrier = 3\nbase = 3',
 ])
 def test_invalid_inspection_class_mapping_is_rejected(tmp_path, settings):
     from cutsealant.config import ConfigManager

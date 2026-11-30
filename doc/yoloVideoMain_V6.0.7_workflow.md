@@ -6,8 +6,8 @@ The historical filename is retained for existing links. `main.py` and the compat
 
 ```mermaid
 flowchart TD
-    A[WAITING: yellow standby] --> B[Carrier arriving: blinking yellow]
-    B --> C{Stopped in lower image half?}
+    A[WAITING: yellow standby] --> B[Base arriving: blinking yellow]
+    B --> C{Base stopped in lower half and carrier outline known?}
     C -- No --> B
     C -- Yes --> D{Center inside alignment ROI?}
     D -- No --> E[CAMERA_ERROR: correct alignment and press C]
@@ -17,23 +17,23 @@ flowchart TD
     G -- No --> F
     G -- Yes --> H[RESULT_HOLD: green, Ready - remove carrier]
     H -- New position discovered --> F
-    H -- Carrier absent beyond tolerance and hold time satisfied --> I[Completed: save final records and clear cycle]
+    H -- Base absent beyond tolerance and hold time satisfied --> I[Completed: save final records and clear cycle]
     I --> A
-    F -- Carrier absent before ready --> J[Hold cycle: restore carrier or press X]
-    J -- Carrier restored and stable --> F
+    F -- Base absent before ready --> J[Hold cycle: restore carrier or press X]
+    J -- Base restored and stable --> F
     F -- X --> K[Terminated: save partial records and clear cycle]
     H -- X --> K
     J -- X --> K
     K --> A
 ```
 
-Carrier position must remain stable before judging unfinished cases. Stability uses processed-frame count divided by configured FPS; motion and loss reset unfinished streaks and require a fresh stability period. Carrier absence never depends on visible case count. Early departure cannot automatically create another cycle. X can restart the same carrier after stabilization, but does not clear a camera-alignment error.
+The largest valid `base` detection controls presence and stability; a carrier detection alone cannot start or retain a cycle when `base` is configured. Models without that class retain carrier-based tracking. Stability uses processed-frame count divided by configured FPS; base motion and loss reset unfinished streaks and require a fresh stability period. Missing carrier detections with a visible base do not interrupt inspection or end the cycle. Early departure cannot automatically create another cycle. X can restart the same carrier after stabilization, but does not clear a camera-alignment error.
 
 ## Position assignment and observations
 
 YOLO runs only on the scaled crop in `config/inference_roi.json`. The version-1 JSON stores `[width, height]` reference dimensions and `[left, top, right, bottom]` crop bounds. A thick yellow outline uses the same scaled bounds for carrier placement. Crop-local output boxes are clipped and offset back into original-frame coordinates; workflow alignment checks and original-resolution sealant crops continue in that coordinate system. The original frame stays in the worker result queue. Missing/invalid ROI configuration blocks startup, with no whole-frame fallback.
 
-Use case center coordinates normalized against the selected (largest detected) carrier bounding box. Positions are 01 top-left, 02 top-right, 03 bottom-left and 04 bottom-right. Centers on the dividing lines belong to right/bottom; centers outside the carrier are ignored. Duplicate candidates within one quadrant are ranked by descending confidence, then ascending area. Only one observation per position per processed result is allowed.
+Use case center coordinates normalized against the selected (largest detected) carrier bounding box. A carrier outline must be seen at least once for an arrival. During a base-tracked cycle, retain that outline and translate it with the base instead of replacing it with partial or missing carrier detections. Clear it on cycle closure or termination. Positions are 01 top-left, 02 top-right, 03 bottom-left and 04 bottom-right. Centers on the dividing lines belong to right/bottom; centers outside the carrier are ignored. Duplicate candidates within one quadrant are ranked by descending confidence, then ascending area. Only one observation per position per processed result is allowed.
 
 Each position remembers its relative/absolute box, counters, decision source, latest usable crop, confidence and evidence frame. The inspector receives the original frame and returns an independent Pass, NG or Unavailable observation for one crop. The existing HLS/K-means/convexity heuristic and YOLO sizing are unchanged. No contour in a usable crop is NG; unusable crops and calculation errors are Unavailable.
 
@@ -41,14 +41,15 @@ Each position remembers its relative/absolute box, counters, decision source, la
 | --- | --- | --- |
 | Checking | Pass | Increment Pass streak; clear NG streak; at configured threshold latch Automatic Pass. |
 | Checking | NG | Increment NG streak; clear Pass streak; at threshold latch Manual check required and save failure evidence; press M to review. |
-| Checking | Missing/Unavailable/moving carrier | Reset both streaks; retain position membership. |
+| Checking | Missing/Unavailable case, moving/missing base | Reset both streaks; retain position membership. |
+| Checking | Carrier hidden, base and case visible | Continue the case's own streak using the remembered carrier outline. |
 | Manual check required / Confirmed NG | Automatic observation | No change; manual decision is required. |
 | Failed position in review | Agree with NG, then Confirm | Confirmed NG; M is required to recheck. |
 | Failed position in review | Disagree with NG, then Confirm | Latch Manual Pass immediately. |
 | Failed position in review | Cancel / Escape / close window | Remain unresolved; M reopens review. |
 | Automatic Pass / Manual Pass | Any later covering or observation | Preserve Pass and skip further quality judgment. |
 
-Defaults in `[DETECTION_SETTINGS]`: `case_pass_consecutive_frames=10`, `case_fail_consecutive_frames=5`. Both must be positive integers. Missing keys in older INI files receive these defaults. The active cycle ignores the legacy `expected_case_count` requirement and discovers positions until departure; it never treats zero positions as ready.
+Defaults in `[DETECTION_SETTINGS]`: `case_pass_consecutive_frames=10`, `case_fail_consecutive_frames=5`. Each case counts independently and retains Pass once reached; the carrier passes when every discovered case passes. Both thresholds must be positive integers. Missing keys in older INI files receive these defaults. The active cycle ignores the legacy `expected_case_count` requirement and discovers positions until departure; it never treats zero positions as ready.
 
 ## Review and controls
 
@@ -62,4 +63,4 @@ At closure, write one cycle audit to `logs/cycles_<session>.jsonl` with Complete
 
 Existing rejudge CSV columns are retained: `sealant_index` is the zero-based quadrant index. Automatic Pass is Pass; manual override of NG is REPASS; confirmed NG is NG; unfinished checks remain Pending or Manual check required. Records retain confirmed decisions when a window closes. Statistics are written only at successful carrier departure, using final discovered-case counts. Optional detection/statistics/rejudge logging follows `save_detection_log`; cycle audit remains enabled.
 
-There must be at most one physical case per quadrant, consistent carrier orientation, and no case replacement within a cycle. A case never detected cannot be counted. Obstruction of the carrier itself can resemble departure after readiness; a presence sensor is not part of this change. The convexity heuristic and real hardware/model accuracy still require production validation. See [testing and acceptance](testing.md).
+There must be at most one physical case per quadrant, consistent carrier orientation and scale, and no case replacement within a cycle. A case never detected cannot be counted. The base must travel with the carrier and stay visible while loading; obstruction of the base itself can resemble departure after readiness. A presence sensor is not part of this change. The convexity heuristic and real hardware/model accuracy still require production validation. See [testing and acceptance](testing.md).

@@ -112,14 +112,22 @@ def rig(processor, frame, monkeypatch):
     geometry = [[20, 120, 50, 140], [120, 120, 150, 140],
                 [20, 160, 50, 180], [120, 160, 150, 180]]
 
-    def feed(slots=(0, 1, 2, 3), shift=0, extras=(), confidences=None, image=None):
+    def feed(slots=(0, 1, 2, 3), shift=0, extras=(), confidences=None, image=None,
+             carrier_visible=True, base_visible=True, carrier_box=None):
         carrier = [10+shift, 110, 190+shift, 190]
         cases = [[x1+shift, y1, x2+shift, y2] for i in slots
                  for x1, y1, x2, y2 in [geometry[i]]]
         cases += list(extras)
-        boxes = np.array([carrier, *cases], dtype=np.int32)
-        categories = np.array([0] + [1]*len(cases))
-        scores = np.array([.99] + (confidences if confidences is not None else [.9]*len(cases)))
+        anchors, anchor_classes = [], []
+        if carrier_visible:
+            anchors.append(carrier if carrier_box is None else carrier_box)
+            anchor_classes.append(0)
+        if 'base' in processor.class_map and base_visible:
+            anchors.append([10+shift, 170, 190+shift, 190])
+            anchor_classes.append(processor.class_map['base'])
+        boxes = np.array([*anchors, *cases], dtype=np.int32).reshape(-1, 4)
+        categories = np.array(anchor_classes + [1]*len(cases))
+        scores = np.array([.99]*len(anchors) + (confidences if confidences is not None else [.9]*len(cases)))
         processor.frame_count += 1
         source = frame if image is None else image
         state[:] = processor._handle_objects_present(source.copy(), source, boxes,
@@ -135,3 +143,10 @@ def rig(processor, frame, monkeypatch):
 
     return types.SimpleNamespace(p=processor, feed=feed, absent=absent, now=now,
                            state=state, judge=judge, light=light)
+
+
+@pytest.fixture
+def base_rig(rig):
+    rig.p.class_map['base'] = 2
+    rig.state[2] = [100, 180]
+    return rig
