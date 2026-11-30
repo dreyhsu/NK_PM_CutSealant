@@ -129,7 +129,7 @@ def test_two_carrier_sequence_pass_then_manual_ng(rig, monkeypatch):
     rig.p.statistics_logger.log_detection.assert_called_once()
 
 
-def test_main_loop_uses_base_through_carrier_occlusion_departure_and_next_arrival(
+def test_main_loop_base_to_carrier_transition_occlusion_return_and_next_arrival(
         processor, frame, monkeypatch):
     monkeypatch.setattr(processor, 'initialize', Mock(return_value=True))
     monkeypatch.setattr(processor, 'start_threads', Mock())
@@ -144,12 +144,15 @@ def test_main_loop_uses_base_through_carrier_occlusion_departure_and_next_arriva
     now = [100.0]
     processor.clock = SimpleNamespace(time=lambda: now[0])
     carrier, base, case = [10, 110, 190, 190], [10, 170, 190, 190], [20, 120, 50, 140]
-    arrivals = [(np.array([carrier, base, case]), np.array([0, 2, 1]))]*26
-    occluded = [(np.array([base]), np.array([2]))]*12
-    departed = [(np.array([carrier, case]), np.array([0, 1]))]*5
-    next_arrival = arrivals[:17]
-    results = iter(arrivals + occluded + departed + next_arrival)
+    empty_station = [(np.array([base]), np.array([2]))]
+    arrivals = [(np.array([carrier, case]), np.array([0, 1]))]*10
+    occluded = [(np.empty((0, 4), np.int32), np.array([], np.int32))]*12
+    returned_base = empty_station*5
+    next_arrival = arrivals[:1]
+    results = iter(empty_station + arrivals + occluded + returned_base + next_arrival)
     snapshots = []
+    draw = Mock(wraps=processor._draw_detections)
+    monkeypatch.setattr(processor, '_draw_detections', draw)
 
     def pump(_):
         result = next(results, None)
@@ -167,9 +170,13 @@ def test_main_loop_uses_base_through_carrier_occlusion_departure_and_next_arriva
     monkeypatch.setattr(cv2, 'waitKey', pump)
     monkeypatch.setattr(processor, '_display_frame', display)
     assert processor.run()
-    assert snapshots[25] == snapshots[37] == (True, True, 1, 'RESULT_HOLD')
-    assert snapshots[42] == (False, False, 1, 'WAITING')
+    assert snapshots[0] == (False, False, 0, 'WAITING')
+    assert snapshots[1] == (True, False, 1, 'INSPECTING')
+    assert snapshots[10] == snapshots[22] == (True, True, 1, 'RESULT_HOLD')
+    assert snapshots[27] == (False, False, 1, 'WAITING')
     assert snapshots[-1] == (True, False, 2, 'INSPECTING')
+    assert draw.call_args_list[0].args[2].tolist() == [2]
+    assert draw.call_args_list[0].args[3] is None  # Base is drawn without a carrier.
     processor.statistics_logger.log_detection.assert_called_once()
 
 

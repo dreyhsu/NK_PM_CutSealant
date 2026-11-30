@@ -443,23 +443,25 @@ class SafeVideoProcessor:
                 last_display_frame = raw_frame
                 sealant_boxes = []
 
-                # Base detections own arrival/departure when the model has that
-                # class. A blocked carrier outline must not end the cycle.
-                carrier_present = self.workflow.presence_box(categories, boxes) is not None
+                # Base is the empty station. Base -> carrier starts inspection;
+                # missing detections alone must never start or finish a cycle.
+                carrier_present = self._check_correct_carrier(categories, boxes) is not None
+                uses_base = 'base' in self.class_map
                 case_count = sum(
                     1 for category in categories
                     if category == self.class_map['case']
                 )
 
-                if carrier_present:
+                if uses_base or carrier_present:
                     carrier_arriving = (
-                        not self.workflow.panel.cycle_started
-                        or self.workflow.panel.complete
+                        carrier_present and self.workflow.base_seen and not self.workflow.active
+                        if uses_base else
+                        not self.workflow.panel.cycle_started or self.workflow.panel.complete
                     )
                     if carrier_arriving and self.detection_state != 'CAMERA_ERROR':
                         current_status = self._call_light_once('Tracking')
-                    # Keep evaluating while the carrier remains present, even if
-                    # one or more case detections are temporarily blocked.
+                    # Base-aware workflow also evaluates base-only and unknown
+                    # frames so occlusion cannot be confused with a new cycle.
                     # V6.0: Pass scores for confidence tracking
                     current_status, stop_time, previous_centroid = self._handle_objects_present(
                         frame, raw_frame, boxes, categories, sealant_boxes, scores,
@@ -473,8 +475,11 @@ class SafeVideoProcessor:
 
                 self.workflow.update_panel(carrier_present, case_count)
                 correct_carrier_box = self.workflow.carrier_box
-                if correct_carrier_box is not None:
-                    self._draw_detections(frame, boxes, categories, correct_carrier_box)
+                if correct_carrier_box is None and carrier_present:
+                    correct_carrier_box = self._check_correct_carrier(categories, boxes)
+                if not carrier_present and self.workflow.base_box(categories, boxes) is not None:
+                    correct_carrier_box = None
+                self._draw_detections(frame, boxes, categories, correct_carrier_box)
                 self._add_ui_elements(frame, current_status)
 
                 # Record after all inference annotations, including workflow.

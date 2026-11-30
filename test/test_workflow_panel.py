@@ -7,9 +7,11 @@ from cutsealant.display import Display
 from cutsealant.workflow import WORKFLOW_STEPS, WorkflowPanelState
 
 
-def test_three_step_workflow_completes_and_stays_visible_until_next_carrier():
+def test_four_step_workflow_completes_and_stays_visible_until_next_carrier():
     workflow = WorkflowPanelState()
 
+    assert workflow.status('base_ready') == 'CURRENT'
+    workflow.completed.add('base_ready')
     assert workflow.status('carrier_in') == 'CURRENT'
     workflow.update(True, 0, 'WAITING')
     assert workflow.status('carrier_in') == 'DONE'
@@ -43,7 +45,7 @@ def test_incomplete_carrier_departure_preserves_panel():
     workflow = WorkflowPanelState()
     workflow.update(True, 3, 'WAITING')
     workflow.update(False, 0, 'WAITING', carrier_released=True)
-    assert workflow.completed_count == 1
+    assert workflow.completed_count == 2
     assert workflow.status('inspecting_cases') == 'CURRENT'
 
 
@@ -70,12 +72,38 @@ def test_workflow_panel_is_drawn_at_top_right(monkeypatch):
     monkeypatch.setattr(cv2, 'rectangle', capture_rectangle)
     display._draw_workflow_panel(frame, 'Standby')
 
-    assert {'WORKFLOW', 'Carrier-In', 'Inspecting 4 cases on carrier', 'Carrier-Out',
+    assert {'WORKFLOW', 'Base detected in ROI', 'Base -> Carrier: new cycle',
+            'Inspecting 4 cases on carrier', 'Carrier -> Base: cycle ended', '2 / 4',
             'REQUEST: STANDBY (STATIC)', 'USB: UNKNOWN'} <= set(labels)
     assert any(label.startswith('TIME ') for label in labels)
     panel_top_left, _ = rectangles[0]
     assert panel_top_left[0] > frame.shape[1] // 2
     assert panel_top_left[1] == 10
+
+
+def test_live_panel_tracks_base_to_carrier_and_case_progress(base_rig, monkeypatch):
+    rig = base_rig
+    workflow = rig.feed((), carrier_visible=False, base_visible=True)
+    labels = []
+    monkeypatch.setattr(cv2, 'putText', lambda image, text, *args, **kwargs: labels.append(text))
+    image = np.zeros((1080, 1920, 3), np.uint8)
+    rig.p.display._draw_workflow_panel(image, 'Standby')
+    assert {'1 / 4', 'Base ready - waiting for carrier'} <= set(labels)
+    rig.feed((0,))
+    labels.clear()
+    rig.p.display._draw_workflow_panel(image, 'Tracking')
+    assert {'2 / 4', 'Position 01: Checking 1/10'} <= set(labels)
+    for _ in range(9):
+        rig.feed((0,))
+    labels.clear()
+    rig.p.display._draw_workflow_panel(image, 'Pass')
+    assert {'3 / 4', 'All cases passed - waiting for base',
+            'Position 01: Automatic Pass'} <= set(labels)
+    for _ in range(5):
+        rig.feed((), carrier_visible=False, base_visible=True)
+    labels.clear()
+    rig.p.display._draw_workflow_panel(image, 'Standby')
+    assert {'4 / 4', 'Cycle complete - base ready for next carrier'} <= set(labels)
 
 
 def test_top_left_osd_is_removed(monkeypatch):

@@ -8,11 +8,12 @@ import numpy as np
 
 from .logs import CycleLogger
 
-WORKFLOW_STEPS = ('carrier_in', 'inspecting_cases', 'carrier_out')
+WORKFLOW_STEPS = ('base_ready', 'carrier_in', 'inspecting_cases', 'carrier_out')
 
 
 @dataclass
 class WorkflowPanelState:
+    uses_base: bool = True
     completed: set = field(default_factory=set)
     case_count: int = 0
     cycle_started: bool = False
@@ -20,6 +21,10 @@ class WorkflowPanelState:
     inspection_started: bool = False
     message: str = ''
     case_labels: list = field(default_factory=lambda: ['Not discovered'] * 4)
+
+    @property
+    def steps(self):
+        return WORKFLOW_STEPS if self.uses_base else WORKFLOW_STEPS[1:]
 
     def reset(self):
         self.completed.clear()
@@ -34,6 +39,8 @@ class WorkflowPanelState:
             self.reset()
         if carrier_present:
             self.cycle_started = True
+            if self.uses_base:
+                self.completed.add('base_ready')
             self.completed.add('carrier_in')
             self.case_count = max(self.case_count, int(case_count))
         if detection_state == 'RESULT_HOLD' and self.case_count:
@@ -57,18 +64,19 @@ class WorkflowPanelState:
             return self.message
         if self.complete:
             return 'Cycle complete'
-        current = next((step for step in WORKFLOW_STEPS if step not in self.completed), None)
+        current = next((step for step in self.steps if step not in self.completed), None)
         return self.label(current) if current else 'Cycle complete'
 
     def label(self, step):
-        return {'carrier_in': 'Carrier-In',
+        return {'base_ready': 'Base detected in ROI',
+                'carrier_in': 'Base -> Carrier: new cycle' if self.uses_base else 'Carrier-In',
                 'inspecting_cases': f'Inspecting {self.case_count} cases on carrier',
-                'carrier_out': 'Carrier-Out'}.get(step, '')
+                'carrier_out': 'Carrier -> Base: cycle ended' if self.uses_base else 'Carrier-Out'}.get(step, '')
 
     def status(self, step):
         if step in self.completed:
             return 'DONE'
-        current = next((name for name in WORKFLOW_STEPS if name not in self.completed), None)
+        current = next((name for name in self.steps if name not in self.completed), None)
         return 'CURRENT' if step == current else 'PENDING'
 
 
@@ -146,7 +154,8 @@ class InspectionWorkflow:
         self.needs_stability = False
         self.carrier_missing = False
         self.carrier_box = None
-        self.base_centroid = None
+        self.base_seen = False
+        self.base_return_count = 0
         self.cycle_logger = None
         self.audit_session_id = datetime.now().strftime('%Y%m%d_%H%M%S_%f')
 
@@ -154,11 +163,11 @@ class InspectionWorkflow:
     def ready(self):
         return bool(self.positions) and all(case.passed for case in self.positions.values())
 
-    def presence_box(self, categories, boxes):
-        """Use the base as the cycle anchor; legacy models use the carrier."""
+    def base_box(self, categories, boxes):
+        """Select the empty-station base; its disappearance is not departure."""
         ctx = self.context
         if 'base' not in ctx.class_map:
-            return ctx._check_correct_carrier(categories, boxes)
+            return None
         bases = [box for box, category in zip(boxes, categories)
                  if category == ctx.class_map['base']
                  and box[2] > box[0] and box[3] > box[1]]
@@ -170,22 +179,11 @@ class InspectionWorkflow:
         return [(int(box[0]) + int(box[2])) // 2,
                 (int(box[1]) + int(box[3])) // 2]
 
-    def _track_carrier_box(self, categories, boxes, anchor):
-        """Remember the full outline, translating it with the base during a cycle."""
+    def _track_carrier_box(self, categories, boxes):
+        """Keep the station's carrier outline through loading obstructions."""
         detected = self.context._check_correct_carrier(categories, boxes)
-        if 'base' not in self.context.class_map:
+        if 'base' not in self.context.class_map or not self.active:
             self.carrier_box = None if detected is None else list(map(int, detected))
-            return self.carrier_box
-        centroid = self._centroid(anchor)
-        if detected is not None and (not self.active or self.carrier_box is None):
-            self.carrier_box = list(map(int, detected))
-        elif self.carrier_box is not None and self.base_centroid is not None:
-            # A hand can shrink or hide the carrier detection. Keep its stable
-            # quadrant geometry and follow only translation of the base.
-            dx, dy = np.array(centroid) - self.base_centroid
-            x1, y1, x2, y2 = self.carrier_box
-            self.carrier_box = [int(x1 + dx), int(y1 + dy), int(x2 + dx), int(y2 + dy)]
-        self.base_centroid = centroid
         return self.carrier_box
 
     @staticmethod
@@ -197,9 +195,16 @@ class InspectionWorkflow:
         return int(cx >= (x1 + x2) / 2) + 2 * int(cy >= (y1 + y2) / 2)
 
     def update_panel(self, carrier_present, case_count=0, carrier_released=False):
+        uses_base = 'base' in self.context.class_map
+        self.panel.uses_base = uses_base
+        if self.context.detection_state == 'CAMERA_ERROR':
+            self.panel.message = 'Camera out of alignment - press C'
+            return
         if self.active:
             self.panel.cycle_started = self.panel.inspection_started = True
             self.panel.completed.add('carrier_in')
+            if uses_base:
+                self.panel.completed.add('base_ready')
             self.panel.case_count = len(self.positions)
             if self.ready:
                 self.panel.completed.add('inspecting_cases')
@@ -208,12 +213,27 @@ class InspectionWorkflow:
             threshold = self.context.detection_config.get('case_pass_consecutive_frames', 10)
             self.panel.case_labels = [self.positions[i].label(threshold) if i in self.positions
                                       else 'Not discovered' for i in range(4)]
-            self.panel.message = ('Cycle incomplete - restore carrier or press X'
-                                  if self.carrier_missing and not self.ready else
-                                  'Ready - remove carrier' if self.ready else
-                                  'Manual check required - press M' if any(
-                                      c.needs_review for c in self.positions.values()) else '')
-        elif carrier_present and self.context.detection_state != 'CAMERA_ERROR':
+            if uses_base and self.base_return_count:
+                tolerance = self.context.detection_config.get('absent_tolerance_frames', 5)
+                self.panel.message = f'Confirming base {self.base_return_count}/{tolerance}'
+            elif self.carrier_missing and not self.ready and not uses_base:
+                self.panel.message = 'Cycle incomplete - restore carrier or press X'
+            elif self.ready:
+                self.panel.message = ('All cases passed - waiting for base' if uses_base
+                                      else 'Ready - remove carrier')
+            elif any(c.needs_review for c in self.positions.values()):
+                self.panel.message = 'Manual check required - press M'
+            else:
+                self.panel.message = ('Carrier blocked - keeping cycle'
+                                      if uses_base and self.carrier_missing else '')
+        elif uses_base:
+            if self.panel.complete:
+                self.panel.message = 'Cycle complete - base ready for next carrier'
+            else:
+                self.panel.completed = {'base_ready'} if self.base_seen else set()
+                self.panel.message = ('Base ready - waiting for carrier' if self.base_seen
+                                      else 'Waiting for base in ROI')
+        elif carrier_present:
             self.panel.update(True, 0, 'WAITING')
 
     def reset_camera_error(self, current_status):
@@ -226,7 +246,9 @@ class InspectionWorkflow:
             ctx.logger.log_state_change('CAMERA_ERROR', 'WAITING', 'operator_reset_c_key')
         ctx.detection_state = 'WAITING'
         ctx.camera_error_start_time = ctx.absent_frame_count = 0
-        self.carrier_box = self.base_centroid = None
+        self.carrier_box = None
+        self.base_seen = False
+        self.base_return_count = 0
         self.panel.reset()
         return ctx._call_light_once('Standby')
 
@@ -234,12 +256,63 @@ class InspectionWorkflow:
         for case in self.positions.values():
             case.reset_streaks()
 
+    def _handle_base_transition(self, frame, raw_frame, boxes, categories, sealant_boxes,
+                                scores, current_status, stop_time, previous_centroid):
+        """Base -> carrier starts a cycle; only a returning base ends it."""
+        ctx = self.context
+        if ctx.detection_state == 'CAMERA_ERROR' or self.last_processed_frame == ctx.frame_count:
+            return current_status, stop_time, previous_centroid
+        carrier = ctx._check_correct_carrier(categories, boxes)
+        base = self.base_box(categories, boxes)
+        # Carrier takes precedence when both classes are detected. A visible
+        # edge of the base under a loaded carrier must not rearm the cycle.
+        if carrier is not None:
+            self.base_return_count = 0
+            ctx.absent_frame_count = 0
+            if not self.active:
+                return self._check_detection_trigger(
+                    frame, raw_frame, boxes, categories, sealant_boxes, scores,
+                    current_status, stop_time, previous_centroid)
+            self.carrier_missing = False
+        elif base is not None:
+            self._reset_streaks()
+            self.base_return_count += 1
+            if self.active:
+                tolerance = ctx.detection_config.get('absent_tolerance_frames', 5)
+                if self.base_return_count >= tolerance:
+                    self.finalize('Completed' if self.ready else 'Incomplete')
+                    self.base_seen = True
+                else:
+                    self.update_panel(False)
+            else:
+                self.base_seen = True
+            self.last_processed_frame = ctx.frame_count
+            if not self.active:
+                self.update_panel(False)
+                current_status = ctx._call_light_once('Standby') if current_status != 'Standby' else current_status
+            return current_status, 0, [0, 0]
+        else:
+            self.base_return_count = 0
+            self.carrier_missing = self.active
+        if self.active:
+            # Case-only detections can still be judged against the remembered
+            # carrier while the operator hides its outline.
+            self._process_cases(raw_frame, self.carrier_box, boxes, categories, scores)
+            return self.refresh_status(current_status), 0, self._centroid(self.carrier_box)
+        self.last_processed_frame = ctx.frame_count
+        self.update_panel(False)
+        return current_status, 0, previous_centroid
+
     def _handle_objects_present(self, frame, raw_frame, boxes, categories, sealant_boxes, scores,
                                 current_status, stop_time, previous_centroid):
         ctx = self.context
+        if 'base' in ctx.class_map:
+            return self._handle_base_transition(
+                frame, raw_frame, boxes, categories, sealant_boxes, scores,
+                current_status, stop_time, previous_centroid)
         if ctx.detection_state == 'CAMERA_ERROR':
             return current_status, 0, previous_centroid
-        anchor = self.presence_box(categories, boxes)
+        anchor = ctx._check_correct_carrier(categories, boxes)
         if anchor is None:
             return self._handle_objects_absent(current_status, stop_time, previous_centroid)
         ctx.absent_frame_count = 0
@@ -249,7 +322,7 @@ class InspectionWorkflow:
                                                  stop_time, previous_centroid)
         if self.last_processed_frame == ctx.frame_count:
             return current_status, stop_time, previous_centroid
-        carrier = self._track_carrier_box(categories, boxes, anchor)
+        carrier = self._track_carrier_box(categories, boxes)
         centroid = self._centroid(anchor)
         moving = np.linalg.norm(np.array(centroid) - previous_centroid) >= ctx.detection_config['distance_threshold_pixels']
         self.carrier_missing = False
@@ -268,21 +341,22 @@ class InspectionWorkflow:
     def _check_detection_trigger(self, frame, raw_frame, boxes, categories, sealant_boxes, scores,
                                  current_status, stop_time, previous_centroid):
         ctx = self.context
-        anchor = self.presence_box(categories, boxes)
+        uses_base = 'base' in ctx.class_map
+        anchor = ctx._check_correct_carrier(categories, boxes)
         if anchor is None or ctx.detection_state == 'CAMERA_ERROR':
             return current_status, 0, previous_centroid
-        carrier = self._track_carrier_box(categories, boxes, anchor)
+        if uses_base and not self.base_seen:
+            self.last_processed_frame = ctx.frame_count
+            self.update_panel(True)
+            return current_status, 0, previous_centroid
+        carrier = self._track_carrier_box(categories, boxes)
         centroid = self._centroid(anchor)
-        # The base establishes presence, but case quadrants require a carrier
-        # outline seen at least once for this arrival.
-        if carrier is None:
-            return current_status, 0, centroid
         h, w = frame.shape[:2]
         distance = np.linalg.norm(np.array(centroid) - previous_centroid)
-        if centroid[1] <= h / 2 or distance >= ctx.detection_config['distance_threshold_pixels']:
+        if not uses_base and (centroid[1] <= h / 2 or distance >= ctx.detection_config['distance_threshold_pixels']):
             return current_status, 0, centroid
         stop_time += 1
-        if stop_time / ctx.detection_config['fps'] <= ctx.detection_config['stop_threshold_seconds']:
+        if not uses_base and stop_time / ctx.detection_config['fps'] <= ctx.detection_config['stop_threshold_seconds']:
             return current_status, stop_time, centroid
         cfg = ctx.camera_health_config
         roi = [int(cfg.get('roi_x_ratio', .25) * w), int(cfg.get('roi_y_ratio', .25) * h),
@@ -297,6 +371,8 @@ class InspectionWorkflow:
                     'centroid': carrier_centroid, 'roi': dict(zip(('x', 'y', 'w', 'h'), roi))})
             return ctx._call_light_once('Standby'), 0, centroid
         self.active = True
+        self.base_seen = False
+        self.base_return_count = 0
         self.positions.clear()
         self.panel.reset()
         self.carrier_missing = self.needs_stability = False
@@ -307,7 +383,8 @@ class InspectionWorkflow:
         ctx.user_reviewed_flag = False
         if ctx.logger:
             ctx.logger.log_detection_session_start()
-            ctx.logger.log_state_change('WAITING', 'INSPECTING', 'carrier_stable_and_aligned')
+            ctx.logger.log_state_change('WAITING', 'INSPECTING',
+                                        'base_to_carrier' if uses_base else 'carrier_stable_and_aligned')
         self._process_cases(raw_frame, carrier, boxes, categories, scores)
         return self.refresh_status(current_status), 0, centroid
 
@@ -425,6 +502,16 @@ class InspectionWorkflow:
 
     def _handle_objects_absent(self, current_status, stop_time, previous_centroid):
         ctx = self.context
+        if 'base' in ctx.class_map:
+            # Unknown/blocked is not an empty station. Never release the cycle
+            # or rearm arrival based on absence alone.
+            if self.last_processed_frame != ctx.frame_count:
+                self.last_processed_frame = ctx.frame_count
+                self.base_return_count = 0
+                self._reset_streaks()
+                self.carrier_missing = self.active
+                self.update_panel(False)
+            return current_status, 0, previous_centroid
         ctx.absent_frame_count += 1
         self._reset_streaks()
         self.needs_stability = self.active
@@ -437,7 +524,7 @@ class InspectionWorkflow:
                     return ctx._call_light_once('Standby'), 0, [0, 0]
                 self.update_panel(False)
         elif ctx.detection_state != 'CAMERA_ERROR' and ctx.absent_frame_count >= tolerance:
-            self.carrier_box = self.base_centroid = None
+            self.carrier_box = None
             current_status = ctx._call_light_once('Standby') if current_status != 'Standby' else current_status
         return current_status, 0, [0, 0]
 
@@ -479,20 +566,24 @@ class InspectionWorkflow:
         self.positions.clear()
         self.last_processed_frame = None
         self.needs_stability = self.carrier_missing = False
-        self.carrier_box = self.base_centroid = None
+        self.carrier_box = None
+        self.base_seen = False
+        self.base_return_count = 0
         self.state = InspectionState(carrier_count=ctx.carrier_count)
         self.panel.reset()
         self.panel.message = f'Cycle {outcome.lower()}'
         if outcome == 'Completed':
             self.panel.case_labels = labels
             self.panel.case_count = count
-            self.panel.completed.update(WORKFLOW_STEPS)
+            self.panel.completed.update(self.panel.steps)
             self.panel.cycle_started = self.panel.cycle_complete = True
 
     def terminate(self, current_status):
         self.finalize('Terminated')
         if self.context.detection_state == 'CAMERA_ERROR':
             return current_status
-        self.carrier_box = self.base_centroid = None
+        self.carrier_box = None
+        self.base_seen = False
+        self.base_return_count = 0
         self._reset_streaks()
         return self.context._call_light_once('Standby')

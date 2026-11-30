@@ -83,6 +83,20 @@ def test_empty_prediction_boxes_keep_expected_shape(cropped_processor):
     p.logger.log_error.assert_not_called()
 
 
+def test_base_bbox_is_restored_to_roi_and_drawn_without_a_carrier(cropped_processor, monkeypatch):
+    p = cropped_processor
+    p.class_map['base'] = 2
+    p.model.predict.return_value = prediction([[10, 10, 100, 200]], [.91], [2])
+    image = np.zeros((756, 1344, 3), np.uint8)
+    boxes, _, classes = p._yolo_detect(image)
+    labels = []
+    monkeypatch.setattr(cv2, 'putText', lambda image, text, *args, **kwargs: labels.append(text))
+    cases = p._draw_detections(image, boxes, classes, None)
+    assert boxes.tolist() == [[464, 322, 554, 512]]
+    assert cases == [] and 'Base' in labels
+    assert tuple(image[322, 500]) == (255, 255, 0)
+
+
 def test_worker_keeps_original_frame_for_quality_judgment(cropped_processor):
     p = cropped_processor
     image = np.zeros((756, 1344, 3), np.uint8)

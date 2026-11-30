@@ -6,8 +6,6 @@ from datetime import datetime
 import cv2
 import numpy as np
 
-from .workflow import WORKFLOW_STEPS
-
 PANEL_BG = (9, 15, 26)
 PANEL_WHITE = (255, 242, 235)
 PANEL_MUTED = (189, 163, 145)
@@ -104,8 +102,11 @@ class Display:
         sealant_boxes = []
 
         # The workflow retains this outline when the carrier is occluded.
-        x1, y1, x2, y2 = map(int, correct_carrier_box)
-        cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
+        if correct_carrier_box is not None:
+            x1, y1, x2, y2 = map(int, correct_carrier_box)
+            cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
+            cv2.putText(frame, 'Carrier', (x1, max(20, y1 - 8)),
+                        cv2.FONT_HERSHEY_SIMPLEX, .6, (0, 255, 0), 2, cv2.LINE_AA)
 
         for i, (box, category) in enumerate(zip(boxes, categories)):
             color = (0, 255, 0) if category == ctx.class_map['carrier'] else (255, 0, 0)
@@ -113,7 +114,12 @@ class Display:
             # The selected (possibly remembered) carrier is drawn above.
             if category == ctx.class_map['carrier']:
                 continue
-            elif category == ctx.class_map['case']:
+            elif 'base' in ctx.class_map and category == ctx.class_map['base']:
+                x1, y1, x2, y2 = map(int, box)
+                cv2.rectangle(frame, (x1, y1), (x2, y2), (255, 255, 0), 2)
+                cv2.putText(frame, 'Base', (x1, max(20, y1 - 8)),
+                            cv2.FONT_HERSHEY_SIMPLEX, .6, (255, 255, 0), 2, cv2.LINE_AA)
+            elif category == ctx.class_map['case'] and correct_carrier_box is not None:
                 index = ctx.workflow.position_index(correct_carrier_box, box)
                 if index is None:
                     continue
@@ -308,6 +314,7 @@ class Display:
     def _draw_workflow_panel(self, frame, current_status=None):
         """Draw tower/time information above the top-right workflow card."""
         workflow = self.context.workflow.panel
+        steps = workflow.steps
         height, width = frame.shape[:2]
         scale = max(0.40, min(2.0, width / 1920, height / 1080))
         panel_width = min(width - 20, max(180, round(570 * scale)))
@@ -320,7 +327,7 @@ class Display:
         y = status_y + status_height + gap
         panel_height = min(
             max(0, height - y - 10),
-            header_height + row_height * (len(WORKFLOW_STEPS) + 4) + 8,
+            header_height + row_height * (len(steps) + 4) + 8,
         )
 
         tower_status = (
@@ -428,7 +435,7 @@ class Display:
             -1,
         )
         text('WORKFLOW', x + 14, y + max(21, round(35 * scale)))
-        progress = f'{workflow.completed_count} / {len(WORKFLOW_STEPS)}'
+        progress = f'{workflow.completed_count} / {len(steps)}'
         progress_width = cv2.getTextSize(
             progress,
             cv2.FONT_HERSHEY_SIMPLEX,
@@ -441,7 +448,7 @@ class Display:
              phase_color, max(0.30, 0.59 * scale))
 
         rows_y = y + header_height
-        for index, step in enumerate(WORKFLOW_STEPS):
+        for index, step in enumerate(steps):
             top = rows_y + index * row_height
             if top + row_height > y + panel_height:
                 break
@@ -466,7 +473,7 @@ class Display:
                  color, max(0.29, 0.56 * scale))
 
         for index, label in enumerate(workflow.case_labels):
-            top = rows_y + (len(WORKFLOW_STEPS) + index) * row_height
+            top = rows_y + (len(steps) + index) * row_height
             if top + row_height > y + panel_height:
                 break
             color = (PANEL_GREEN if label in ('Automatic Pass', 'Manual Pass') else

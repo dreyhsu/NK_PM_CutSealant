@@ -113,7 +113,7 @@ def rig(processor, frame, monkeypatch):
                 [20, 160, 50, 180], [120, 160, 150, 180]]
 
     def feed(slots=(0, 1, 2, 3), shift=0, extras=(), confidences=None, image=None,
-             carrier_visible=True, base_visible=True, carrier_box=None):
+             carrier_visible=True, base_visible=False, carrier_box=None):
         carrier = [10+shift, 110, 190+shift, 190]
         cases = [[x1+shift, y1, x2+shift, y2] for i in slots
                  for x1, y1, x2, y2 in [geometry[i]]]
@@ -148,5 +148,4 @@ def rig(processor, frame, monkeypatch):
 @pytest.fixture
 def base_rig(rig):
     rig.p.class_map['base'] = 2
-    rig.state[2] = [100, 180]
     return rig

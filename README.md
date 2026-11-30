@@ -1,6 +1,6 @@
 # CutSealant inspection
 
-Python application for inspecting sealant on cases carried on a carrier. It reads a camera or video, locates the carrier and cases with YOLO, evaluates the detected case crops with OpenCV, and sends commands to a PATLITE USB signal tower. The retrained model's classes are `case` (0), `cover` (1), `base` (2), and `carrier` (3). Each `case` supplies the crop for sealant inspection; `base` tracks carrier presence and movement. Neither `cover` nor `base` contributes inspection results or position counts. Configure IDs in `[CLASSES]`; older configurations using `sealant` instead of `case` remain supported. Models without a configured `base` class retain carrier-based presence tracking.
+Python application for inspecting sealant on cases carried on a carrier. It reads a camera or video, locates the carrier and cases with YOLO, evaluates the detected case crops with OpenCV, and sends commands to a PATLITE USB signal tower. The retrained model's classes are `case` (0), `cover` (1), `base` (2), and `carrier` (3). Each `case` supplies the crop for sealant inspection. `base` represents the empty station: observing **base -> carrier** starts a new cycle. Neither `cover` nor `base` contributes inspection results or position counts. Configure IDs in `[CLASSES]`; older configurations using `sealant` instead of `case` remain supported. Models without a configured `base` class retain the legacy carrier stability/absence workflow.
 
 ## YOLO inference area
 
@@ -16,7 +16,7 @@ YOLO receives only the crop configured in [`config/inference_roi.json`](config/i
 
 `reference_size` is `[width, height]`; `roi_xyxy` is `[left, top, right, bottom]` with exclusive right/bottom bounds. At the reference resolution this is a **396 × 358** crop. Coordinates scale independently with the actual frame width and height: left/top round down, right/bottom round up. The model's normal internal resizing still applies to this crop; the whole frame is never passed to YOLO.
 
-A thick yellow rectangle shows this same area on the full-frame display and annotated recordings. It guides carrier placement. Crop-relative detections are clipped to the crop and translated back to full-frame coordinates before case assignment, sealant judgment, review and drawing. Sealant quality still uses original-resolution pixels; raw recording remains unannotated. The existing camera-alignment ROI and lower-half stop check remain separate checks in full-frame coordinates.
+A thick yellow rectangle shows this same area on the full-frame display and annotated recordings. It guides carrier placement. Crop-relative detections are clipped to the crop and translated back to full-frame coordinates before case assignment, sealant judgment, review and drawing. Detected bases have a cyan box labeled **Base**, including when no carrier is present. Sealant quality still uses original-resolution pixels; raw recording remains unannotated. The camera-alignment ROI remains a separate check in full-frame coordinates.
 
 The JSON is loaded beside the active INI at startup; restart after editing it. Missing or invalid crop configuration stops initialization instead of falling back to whole-frame inference. Creating a new default INI also creates the default ROI JSON if it is absent; it never overwrites an existing ROI file.
 
@@ -29,9 +29,9 @@ Each carrier cycle remembers up to four case positions relative to the selected 
 03 bottom-left   04 bottom-right
 ```
 
-1. Start in yellow Standby. When a base arrives, request blinking yellow Tracking. With a `base` class configured, a carrier detection alone cannot start a cycle.
-2. Wait for the base to stop in the lower image half. A carrier outline must be detected at least once for this arrival, and its center must pass the configured camera-alignment ROI check.
-3. Discover occupied quadrants throughout the cycle. Retain the initial carrier outline and translate it with the base, so hands or heads hiding or shrinking carrier detections do not change position assignments. A detected case center assigns its position; detections outside the remembered carrier are ignored. If several detections occupy the same quadrant, use the highest confidence, then the smaller area.
+1. Start in yellow Standby and show **Waiting for base in ROI**. Seeing a base without a carrier arms the next arrival; the panel shows **Base ready - waiting for carrier**. Unknown/blocked frames preserve this observation. A carrier seen at startup without a preceding base does not start a cycle.
+2. On **base -> carrier**, start a new cycle immediately and inspect visible cases after checking the carrier center against the camera-alignment ROI. The base does not need to remain visible. The panel marks **Base detected in ROI** and **Base -> Carrier: new cycle** done.
+3. Discover occupied quadrants throughout the cycle. Retain the initial carrier outline at the fixed station, so hands or heads hiding or shrinking carrier detections do not change position assignments. A detected case center assigns its position; detections outside the remembered carrier are ignored. If several detections occupy the same quadrant, use the highest confidence, then the smaller area.
 4. For each unfinished automatic case, require 10 consecutive passing observations. Five consecutive NG observations mark the case as requiring manual check; press **M** to open review. Both thresholds are configurable in `[DETECTION_SETTINGS]`:
 
    ```ini
@@ -39,23 +39,23 @@ Each carrier cycle remembers up to four case positions relative to the selected 
    case_fail_consecutive_frames = 5
    ```
 
-5. Missing case detections, unusable crops, or base movement/loss reset unfinished streaks. They do not create a new NG decision. Missing carrier detections while the base remains visible do not reset case streaks or close the cycle. Passed cases remain passed when covered by hands or metal, and are no longer judged.
+5. Missing case detections or unusable crops reset that unfinished case's streaks. They do not create a new NG decision. Case-only detections can continue inspection against the remembered carrier outline. Missing carrier/base detections never end the cycle or start another one. Passed cases remain passed when covered by hands or metal, and are no longer judged.
 6. Manual review shows **Position 01–04**, using the saved image that caused the failure. Agreeing with NG confirms NG; disagreeing and confirming immediately produces Manual Pass. Confirmed NG requires another manual check with **M**; automatic passing frames cannot clear it. Cancel, Escape, or closing review leaves the case unresolved. Other positions continue checking while review is open; later failures keep their saved evidence for the next time the operator presses **M**. Review never opens automatically.
-7. When at least one case has been discovered and every discovered case passes, request green and show **Ready - remove carrier**. Discovery continues: a newly revealed case withdraws readiness until it passes.
-8. Close successfully only when the base disappears for `absent_tolerance_frames` processed results (default 5) and readiness has lasted `result_hold_min_seconds` (default 2). Zero visible cases or a fully hidden carrier while the base remains does not close the cycle. Clear the remembered carrier outline on closure; the next base arrival starts a fresh cycle.
-9. If the base disappears before readiness, hold its results and show **Cycle incomplete - restore carrier or press X**. Press **X** to terminate without confirmation, save partial results, clear review and case memory, and return to Standby. The same carrier can start a new cycle after a fresh stability period. Quit/shutdown records an active cycle as Interrupted.
+7. When at least one case has been discovered and every discovered case passes, request green and show **All cases passed - waiting for base**. Discovery continues: a newly revealed case withdraws readiness until it passes.
+8. A returning base without a carrier confirms the empty station after `absent_tolerance_frames` consecutive processed results (default 5). Close a ready cycle as Completed and mark **Carrier -> Base: cycle ended** done. Clear case memory and arm the next **base -> carrier** transition. If both base and carrier are detected, carrier takes precedence; this cannot rearm or finish a cycle. Base-return confirmation is independent of `result_hold_min_seconds`.
+9. If the base returns before every case passes, record the old cycle as Incomplete and prepare for the next carrier without counting it as completed production. Unknown/blocked frames keep the current cycle. Press **X** to terminate without confirmation, save partial results, clear review and case memory, and wait for another **base -> carrier** transition. Quit/shutdown records an active cycle as Interrupted.
 
-The 10/5 streaks count distinct processed inference results, not display refreshes or a fixed duration. Each case has its own counter; passing cases at different times is allowed, and the carrier passes once every discovered case passes. The existing stop estimate uses processed results divided by configured FPS. After base movement/loss, a fresh stability period is required before unfinished cases resume inspection. Review and application controls share one keyboard handler, including when inference is idle.
+The 10/5 streaks count distinct processed inference results, not display refreshes or a fixed duration. Each case has its own counter; passing cases at different times is allowed, and the carrier passes once every discovered case passes. The four-step panel shows base, new carrier, inspection, and base return, plus each case's progress. Review and application controls share one keyboard handler, including when inference is idle. Legacy models without `base` retain the lower-half stop/stability check, movement resets, absence tolerance, and minimum result-hold time.
 
 YOLO supplies carrier and sealant locations; it does not classify sealant quality. Each original-resolution crop is converted to HLS and its lightness values are grouped into three clusters. With screw removal enabled, small bright screw disks near the four crop corners are excluded from the brightest-cluster mask before tracing contours. The largest remaining contour is simplified at the existing 2% perimeter tolerance and tested with `cv2.isContourConvex()`. A usable crop without a contour is NG; invalid crops and calculation errors are Unavailable and reset the streak. This remains a shape heuristic, not a direct gap-width or continuity measurement. YOLO inference sizing is unchanged.
 
-Before inspection starts, the carrier center must be inside the `[CAMERA_HEALTH]` ROI. By default this is the central 50% of the frame (`x=0.25`, `y=0.25`, `width=0.50`, `height=0.50`). An outside center latches `CAMERA_ERROR`, requests steady yellow, and shows a blinking red warning. Correct alignment and press **C**; a fresh stability period and ROI check are required. **X does not clear this error.** This check infers possible misalignment; it does not measure camera angle.
+Before inspection starts, the carrier center must be inside the `[CAMERA_HEALTH]` ROI. By default this is the central 50% of the frame (`x=0.25`, `y=0.25`, `width=0.50`, `height=0.50`). An outside center latches `CAMERA_ERROR`, requests steady yellow, and shows a blinking red warning. Correct alignment and press **C**; another base -> carrier transition and ROI check are required (legacy models require fresh stability). **X does not clear this error.** This check infers possible misalignment; it does not measure camera angle.
 
 ### Loading assumptions and limits
 
 There is one case per quadrant, the carrier orientation stays consistent, and cases are not replaced during a cycle. Position IDs are quadrant IDs, so a carrier with cases only at 02 and 04 keeps those numbers. Centers exactly on a dividing line belong to the right/bottom quadrant. `expected_case_count` and the older `expected_module_count` are accepted for the legacy aggregate inspection API; active cycles discover occupied positions and do not require four cases.
 
-A case hidden for the entire cycle cannot be known to the system. The base must travel with the carrier and remain visible during loading: hiding the base itself can resemble departure after readiness. A carrier outline must be visible at least once before inspection starts. Remembered geometry follows translation, not rotation or resizing, during a cycle. Independent physical departure verification is outside this implementation. One oversized detection still analyzes only its largest contour and represents only its center's quadrant.
+A case hidden for the entire cycle cannot be known to the system. `base` must represent the empty station and be detected before a new carrier; it is expected to disappear under the carrier. The carrier stays in the same position, orientation and scale during a cycle. A false base-only detection sustained for the return threshold can end a cycle. Independent physical departure verification is outside this implementation. One oversized detection still analyzes only its largest contour and represents only its center's quadrant.
 
 ## Install and run
 
@@ -152,7 +152,7 @@ There is one application, not one process per module. Background capture and inf
 | `r` | Reset processing counters. |
 | `V` / `v` | Toggle video recording. |
 | `M` / `m` | Reopen manual check for unresolved failed positions. |
-| `X` / `x` | Terminate the cycle; restart after a fresh carrier stability period. |
+| `X` / `x` | Terminate the cycle; wait for another base -> carrier transition (legacy models use a fresh stability period). |
 | `C` / `c` | Reset a latched camera alignment error after correcting alignment. |
 | Enter / ESC | Confirm / cancel in the review window. |
 
@@ -165,7 +165,7 @@ With the supplied paths, outputs are:
 | `logs/detection.log` | JSON lines: configuration, state changes, inspection results, health and review events. |
 | `logs/detection_errors.log` | Errors explicitly reported by the application logger. |
 | `logs/statistics_<session>.csv` | Completed cycles only: final case counts, cycle time and closing summary. |
-| `logs/cycles_<session>.jsonl` | One terminal Completed, Terminated or Interrupted record per cycle, with per-position state and decision source. |
+| `logs/cycles_<session>.jsonl` | One terminal Completed, Incomplete, Terminated or Interrupted record per cycle, with per-position state and decision source. |
 | `logs/rejudge/rejudge_YYYYMMDD.csv` | Per-sealant AI result, agreement, confidence and final `Pass`, `NG`, `REPASS` or `REFAIL`. |
 | `validation/` | Legacy validation-image helper output; active cycles keep evidence crops in memory for review. |
 | `screenshots/`, `recordings/` | User screenshots and optional recordings. |
