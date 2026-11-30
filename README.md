@@ -47,7 +47,7 @@ Each carrier cycle remembers up to four case positions relative to the selected 
 
 The 10/5 streaks count distinct processed inference results, not display refreshes or a fixed duration. The existing stop estimate uses processed results divided by configured FPS. After movement/loss, a fresh stability period is required before unfinished cases resume inspection. Review and application controls share one keyboard handler, including when inference is idle.
 
-YOLO supplies carrier and sealant locations; it does not classify sealant quality. Each original-resolution crop is converted to HLS, its lightness values are grouped into three clusters, and the largest contour of the brightest cluster is tested with `cv2.isContourConvex()`. A usable crop without a contour is NG; invalid crops and calculation errors are Unavailable and reset the streak. This remains a shape heuristic, not a direct gap-width or continuity measurement. YOLO inference sizing is unchanged.
+YOLO supplies carrier and sealant locations; it does not classify sealant quality. Each original-resolution crop is converted to HLS and its lightness values are grouped into three clusters. With screw removal enabled, small bright screw disks near the four crop corners are excluded from the brightest-cluster mask before tracing contours. The largest remaining contour is simplified at the existing 2% perimeter tolerance and tested with `cv2.isContourConvex()`. A usable crop without a contour is NG; invalid crops and calculation errors are Unavailable and reset the streak. This remains a shape heuristic, not a direct gap-width or continuity measurement. YOLO inference sizing is unchanged.
 
 Before inspection starts, the carrier center must be inside the `[CAMERA_HEALTH]` ROI. By default this is the central 50% of the frame (`x=0.25`, `y=0.25`, `width=0.50`, `height=0.50`). An outside center latches `CAMERA_ERROR`, requests steady yellow, and shows a blinking red warning. Correct alignment and press **C**; a fresh stability period and ROI check are required. **X does not clear this error.** This check infers possible misalignment; it does not measure camera angle.
 
@@ -200,6 +200,40 @@ The folders describe the automatic decision. A later manual Pass keeps its
 original evidence in `ng/`; it does not create an `ok/` example. Continued frames,
 reopening review and manual confirmation do not save duplicate crops.
 
+### Excluding corner screw circles
+
+The supplied and newly generated INIs enable this step for both live inspection
+and offline image inspection:
+
+```ini
+[DETECTION_SETTINGS]
+screw_removal_enabled = true
+screw_min_radius_ratio = 0.025
+screw_max_radius_ratio = 0.10
+screw_corner_width_ratio = 0.23
+screw_corner_height_ratio = 0.17
+```
+
+Set `screw_removal_enabled = false` to compare with the previous algorithm.
+Older INIs without this key retain the previous behavior. Restart `main.py` after
+editing settings; the offline script reads them on each run.
+
+This detector assumes four mounting screws near the crop corners. It looks for
+compact, thick bright regions inside the corner windows and fits at most one
+circle per corner, preferring the largest candidate. Radius limits scale with the
+crop's shorter side; corner window sizes scale with its width and height.
+Morphological opening is used only to locate screw heads. The fitted disks are
+then excluded from the original segmentation mask, without enlarging them with
+extra padding or filling gaps in the case edge. Interior bright circles remain.
+Crops smaller than 24 pixels on their shorter side skip this step.
+
+Saved original crops are preserved. This removes a source of contour distortion;
+the final judgment still uses convexity. Cases with a different screw layout or
+screws overlapping the sealant edge need separate validation, including real
+defective samples.
+
+### Rejudging saved crops
+
 Run the standalone script from the repository root with the Python environment
 activated:
 
@@ -214,13 +248,24 @@ python inspect_case_images.py case_crops/ok/example.png --config config/config.i
 
 This needs only NumPy and OpenCV; no model, camera, tower or display is opened.
 It uses the active INI's `kmeans_clusters` and `kmeans_rounds` and the same crop
-analysis as live inspection. For each `example.png`, it prints Pass, NG or
-Unavailable and writes beside the original:
+analysis as live inspection. For each `example.png`, it prints the before/after
+judgments (Pass, NG or Unavailable) and writes two images beside the original:
 
-- `example.png.inspection.png`: largest external contour in cyan, the simplified
-  polygon used for judgment in green (Pass) or red (NG), and a result footer.
+- `example.png.before_screw_removal.inspection.png`: **before** removal, with the
+  original brightest-cluster mask and its contour/judgment.
+- `example.png.inspection.png`: **after** removal, with the cleaned mask and its
+  contour/judgment; this keeps the existing final-output filename.
 - `example.png.inspection.json`: result, error if any, cluster centers, contour
-  area, crop-local polygon coordinates, algorithm settings and overlay path.
+  area, crop-local polygon coordinates, screw exclusion circles `[x, y, radius]`,
+  algorithm settings and overlay paths. `before_screw_removal` contains the
+  baseline result, polygon, area and image path; top-level fields describe after.
+
+Both images show the original crop with contour overlays on the left and the
+actual segmentation mask on the right, labeled Before or After in the footer.
+Cyan is the largest external contour, green/red is the judged polygon, and yellow
+marks excluded screw disks. The two judgments use the **same K-means segmentation**,
+so the comparison isolates the screw removal step. When removal is disabled in
+the INI, both masks/judgments match and the after image is labeled disabled.
 
 The originals are preserved. Rerunning replaces the corresponding reports and
 overlays, and skips generated overlay images. Unreadable images get an Unavailable

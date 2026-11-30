@@ -64,6 +64,11 @@ class ConfigManager:
             'case_fail_consecutive_frames': '5',
             'kmeans_clusters': '3',
             'kmeans_rounds': '10',
+            'screw_removal_enabled': 'true',
+            'screw_min_radius_ratio': '0.025',
+            'screw_max_radius_ratio': '0.10',
+            'screw_corner_width_ratio': '0.23',
+            'screw_corner_height_ratio': '0.17',
             # Tolerance mechanism for detection box flickering
             'absent_tolerance_frames': '5',
             'result_hold_min_seconds': '2.0'
@@ -199,6 +204,18 @@ class ConfigManager:
             if value <= 0:
                 raise ValueError(f'DETECTION_SETTINGS {key} must be a positive integer')
             options[key] = value
+        options['screw_removal_enabled'] = self.config.getboolean(
+            'DETECTION_SETTINGS', 'screw_removal_enabled', fallback=False)
+        for key, default in (('screw_min_radius_ratio', .025),
+                             ('screw_max_radius_ratio', .10),
+                             ('screw_corner_width_ratio', .23),
+                             ('screw_corner_height_ratio', .17)):
+            value = self.config.getfloat('DETECTION_SETTINGS', key, fallback=default)
+            if not math.isfinite(value) or not 0 < value < .5:
+                raise ValueError(f'DETECTION_SETTINGS {key} must be between 0 and 0.5')
+            options[key] = value
+        if options['screw_min_radius_ratio'] >= options['screw_max_radius_ratio']:
+            raise ValueError('Screw minimum radius must be smaller than maximum radius')
         return options
 
     def get_display_config(self):

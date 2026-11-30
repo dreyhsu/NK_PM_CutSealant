@@ -132,6 +132,7 @@ def test_offline_cli_writes_matching_contours_and_json_and_skips_outputs(tmp_pat
             analysis = processor.inspection.analyze_crop(image)
             assert report['result'] == analysis.result
             assert report['judged_polygon'] == analysis.approximation.reshape(-1, 2).tolist()
+            assert Path(report['before_screw_removal']['overlay']).is_file()
             overlay = cv2.imdecode(np.frombuffer(Path(report['overlay']).read_bytes(), np.uint8),
                                    cv2.IMREAD_COLOR)
             x, y = analysis.approximation[0, 0]
@@ -157,4 +158,5 @@ def test_offline_cli_continues_after_unreadable_image(tmp_path):
     report = json.loads(path.with_name(path.name + '.inspection.json').read_text())
     assert report['result'] == 'Unavailable' and report['error']
     assert report['overlay'] is None
+    assert report['before_screw_removal']['overlay'] is None
     assert good.with_name(good.name + '.inspection.png').is_file()

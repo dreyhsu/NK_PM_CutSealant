@@ -20,6 +20,8 @@ class CropAnalysis:
     approximation: object = None
     centers: object = None
     error: str = ''
+    screw_circles: tuple = ()
+    raw_mask: object = None
 
 
 class SealantInspector:
@@ -63,16 +65,23 @@ class SealantInspector:
             segmented, centers = ctx._img_kmeans(lightness)
             brightest = int(np.max(centers))
             mask = cv2.inRange(segmented, brightest, brightest)
-            contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
-            if not contours:
-                return CropAnalysis('NG', mask=mask, centers=centers)
-            contour = max(contours, key=cv2.contourArea)
-            result = 'Pass' if ctx._loop_closed_identify(contour) else 'NG'
-            return CropAnalysis(result, mask, contour, self._approximate_contour(contour), centers)
+            cleaned, screw_circles = self._remove_screw_circles(mask)
+            return self.analyze_mask(cleaned, centers, screw_circles=screw_circles, raw_mask=mask)
         except Exception as exc:
             if ctx.logger:
                 ctx.logger.log_error('sealant_observation_error', exc)
             return CropAnalysis('Unavailable', error=str(exc))
+
+    def analyze_mask(self, mask, centers, *, screw_circles=(), raw_mask=None):
+        """Judge a segmentation mask, allowing a comparison from one K-means run."""
+        contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        if not contours:
+            return CropAnalysis('NG', mask=mask, centers=centers,
+                                screw_circles=screw_circles, raw_mask=raw_mask)
+        contour = max(contours, key=cv2.contourArea)
+        result = 'Pass' if self.context._loop_closed_identify(contour) else 'NG'
+        return CropAnalysis(result, mask, contour, self._approximate_contour(contour), centers,
+                            screw_circles=screw_circles, raw_mask=raw_mask)
 
     def _cut_sealant_detection(self, frame, boxes):
         """Detect if sealant is properly cut and store individual results"""
@@ -94,6 +103,7 @@ class SealantInspector:
 
                 kmeans_img, center = ctx._img_kmeans(crop_img[:, :, 1])
                 seg_sealant = cv2.inRange(kmeans_img, max(center), max(center))
+                seg_sealant, _ = self._remove_screw_circles(seg_sealant)
 
                 cnt_sealant, _ = cv2.findContours(seg_sealant, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
 
@@ -118,6 +128,57 @@ class SealantInspector:
             or len(ctx.sealant_detection_results) != expected_count
             or any(ctx.sealant_detection_results.values())
         )
+
+    def _remove_screw_circles(self, mask):
+        """Exclude compact bright disks near corners, without closing/filling the edge.
+
+        Opening is used only to locate thick screw heads. The actual sealant mask
+        keeps its original pixels except inside the detected disks. Corner limits
+        prevent bright circles in the interior from being treated as mounting screws.
+        """
+        config = self.context.detection_config
+        if not config.get('screw_removal_enabled', False) or min(mask.shape) < 24:
+            return mask, ()
+        height, width = mask.shape
+        short_side = min(height, width)
+        min_radius = short_side * config.get('screw_min_radius_ratio', .025)
+        max_radius = short_side * config.get('screw_max_radius_ratio', .10)
+        corner_width = width * config.get('screw_corner_width_ratio', .23)
+        corner_height = height * config.get('screw_corner_height_ratio', .17)
+        opening_radius = max(1, round(min_radius))
+        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE,
+                                           (2 * opening_radius + 1,) * 2)
+        opened = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel,
+                                 borderType=cv2.BORDER_CONSTANT, borderValue=0)
+        count, labels, stats, centers = cv2.connectedComponentsWithStats(opened)
+        candidates = {}
+        for label in range(1, count):
+            cx, cy = centers[label]
+            if not ((cx < corner_width or cx >= width - corner_width)
+                    and (cy < corner_height or cy >= height - corner_height)):
+                continue
+            # Inspect only this component's bounding box, rather than a full-size
+            # label mask for every bright dot in the crop.
+            x, y, w, h, area = map(int, stats[label])
+            points = cv2.findNonZero((labels[y:y+h, x:x+w] == label).astype(np.uint8))
+            (local_x, local_y), radius = cv2.minEnclosingCircle(points)
+            if not min_radius <= radius <= max_radius:
+                continue
+            if area / (np.pi * radius * radius) < .6:
+                continue
+            corner = (int(cx >= width / 2), int(cy >= height / 2))
+            # At most one screw per corner; prefer the largest compact disk.
+            if corner not in candidates or area > candidates[corner][0]:
+                circle = (round(local_x + x), round(local_y + y), int(np.ceil(radius)))
+                candidates[corner] = (area, circle)
+        circles = tuple(candidates[corner][1] for corner in sorted(candidates))
+        if not circles:
+            return mask, ()
+        cleaned = mask.copy()
+        for x, y, radius in circles:
+            # No extra padding: even one added pixel can erase a neighboring edge.
+            cv2.circle(cleaned, (x, y), radius, 0, cv2.FILLED)
+        return cleaned, circles
 
     def _loop_closed_identify(self, cnt):
         """Check if contour is a closed loop"""
