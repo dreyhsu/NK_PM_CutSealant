@@ -96,7 +96,7 @@ python yoloVideoMain_V6.0.7.py
 ### Required local setup
 
 1. Obtain the trained `.pt` model from the original developer. This repository does not include it. Set `[PATHS] model_path` to that file.
-2. Choose `[VIDEO_SOURCE] mode`: `video`, `camera`, or `dfk_camera`. Supply `video_path` for video mode or the correct camera settings for a live source.
+2. Choose `[VIDEO_SOURCE] mode`: `video`, `camera`, or `dfk_camera`. Supply `video_path` for video mode or the correct camera settings for a live source. Video files play at their recorded FPS automatically, independent of how quickly inspection runs. If FPS metadata is missing or invalid, playback uses `[DETECTION_SETTINGS] fps` (30 FPS if that is invalid too). Processing that cannot keep up slows playback while retaining frames; it does not skip ahead or race to catch up.
 3. Replace the original developer's absolute model/video paths. For example, use `./models/yolo11s_20251223.pt` and your own video path.
 4. Select `[DEVICE_SETTINGS] device` for the host. The checked-in configuration uses `cuda:0`; use `mps` on a supported Mac. For a CPU configuration, use `cpu` and set `[YOLO_SETTINGS] use_half_precision = false`. CUDA requires an appropriate local PyTorch/CUDA installation.
 5. TIS industrial-camera mode requires the matching vendor camera software and x64 DLLs, including the configured `tisgrabber_x64.dll`, installed locally. These binaries are excluded from Git. General camera mode currently uses OpenCV DirectShow, so its existing implementation targets Windows.
@@ -134,7 +134,7 @@ The only `.exe` in the original delivery is a camera installer; it is not a comp
 | `tis_camera_wrapper.py` | Adapts a TIS camera to an OpenCV-style interface. |
 | `TIS_API.py`, `tisgrabber.py` | Existing vendor camera SDK bindings. |
 
-There is one application, not one process per module. Background capture and inference communicate through queues of capacity two; full queues drop new items after the existing write timeout. All GUI and carrier-state decisions stay on the main thread.
+There is one application, not one process per module. Background capture and inference communicate through queues of capacity two. Video mode paces capture with a monotonic clock at the file's FPS and retries full queues to preserve every frame/result. Live camera modes drop new items after the existing write timeout to keep latency bounded. Video timing and queue waits respond to shutdown. All GUI and carrier-state decisions stay on the main thread.
 
 `SafeVideoProcessor` retains its compatibility methods. It composes services rather than inheriting mixins. Carrier fields delegate to `workflow.state`; capture/model handles belong to the camera/detector services. Services receive an explicit application context. The constructor accepts `model_factory`, `capture_factory`, `command_runner`, and `clock` for isolated tests; importing modules does not open devices or load a model.
 

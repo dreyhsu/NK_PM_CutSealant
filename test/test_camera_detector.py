@@ -104,10 +104,12 @@ def test_reconnect_stops_after_limit(processor, monkeypatch):
 @pytest.mark.parametrize("full", [False, True])
 def test_capture_worker_delivers_or_drops_frame(processor, frame, full):
     processor.cap = Mock()
-    processor.cap.isOpened.side_effect = [True, False]
-    processor.cap.read.return_value = (True, frame)
+    def read_once():
+        processor.stop_event.set()
+        return True, frame
+    processor.cap.read.side_effect = read_once
     processor.config_manager = Mock()
-    processor.config_manager.get_video_source_config.return_value = {"mode": "video"}
+    processor.config_manager.get_video_source_config.return_value = {"mode": "camera"}
     processor.frame_queue = Mock()
     if full:
         processor.frame_queue.put.side_effect = queue.Full
@@ -124,6 +126,108 @@ def test_capture_failure_stops_after_threshold_without_waiting(processor):
     processor._capture_frames()
     assert processor.cap.read.call_count == 50
     assert processor.logger.log_error.call_args.args[0] == "capture_max_failures"
+
+
+@pytest.mark.parametrize('fps', [15.0, 29.97, 60.0])
+@pytest.mark.parametrize('prefetched', [False, True])
+def test_video_capture_follows_file_fps_with_or_without_initial_frame(
+        processor, frame, monkeypatch, fps, prefetched):
+    now, reads = [100.0], []
+    processor.clock = SimpleNamespace(time=lambda: now[0], monotonic=lambda: now[0])
+    processor.config_manager = Mock()
+    processor.config_manager.get_video_source_config.return_value = {'mode': 'video'}
+    processor.cap = Mock()
+    processor.cap.get.return_value = fps
+    processor.cap.isOpened.side_effect = [True]*4 + [False]
+
+    def read():
+        reads.append(now[0])
+        return True, frame
+
+    def wait(delay):
+        now[0] += delay
+        return False
+
+    processor.cap.read.side_effect = read
+    processor.frame_queue = Mock()
+    processor.frame_queue.empty.return_value = not prefetched
+    monkeypatch.setattr(processor.stop_event, 'wait', wait)
+    processor._capture_frames()
+    assert reads == pytest.approx([100 + (i + 1)/fps for i in range(4)])
+    assert processor.frame_queue.put.call_count == 4
+
+
+@pytest.mark.parametrize('fps', [0, -1, float('nan'), float('inf'), None, 'unknown'])
+def test_video_unknown_fps_falls_back_to_configured_rate(processor, fps):
+    processor.cap = Mock()
+    processor.cap.get.return_value = fps
+    assert processor.camera._get_video_fps() == 15
+
+
+def test_video_capture_retries_same_frame_and_does_not_catch_up_after_lag(
+        processor, frame, monkeypatch):
+    now, reads = [0.0], []
+    processor.clock = SimpleNamespace(time=lambda: now[0], monotonic=lambda: now[0])
+    processor.config_manager = Mock()
+    processor.config_manager.get_video_source_config.return_value = {'mode': 'video'}
+    processor.cap = Mock()
+    processor.cap.get.return_value = 20
+    processor.cap.isOpened.side_effect = [True, True, False]
+    processor.cap.read.side_effect = lambda: (reads.append(now[0]) or True, frame)
+    processor.frame_queue = Mock()
+    processor.frame_queue.empty.return_value = True
+    attempts = []
+
+    def put(item, timeout):
+        attempts.append(item)
+        if len(attempts) == 1:
+            now[0] += .3
+            raise queue.Full
+
+    def wait(delay):
+        now[0] += delay
+        return False
+
+    processor.frame_queue.put.side_effect = put
+    monkeypatch.setattr(processor.stop_event, 'wait', wait)
+    processor._capture_frames()
+    assert reads == pytest.approx([.05, .4])
+    assert len(attempts) == 3 and all(item is frame for item in attempts)
+
+
+def test_video_capture_wait_is_interrupted_by_stop(processor, frame, monkeypatch):
+    processor.clock = SimpleNamespace(time=lambda: 0, monotonic=lambda: 0)
+    processor.config_manager = Mock()
+    processor.config_manager.get_video_source_config.return_value = {'mode': 'video'}
+    processor.cap = Mock()
+    processor.cap.get.return_value = 1
+    processor.frame_queue.put(frame)  # Initial frame is already queued.
+
+    def stop_waiting(delay):
+        processor.stop_event.set()
+        return True
+
+    monkeypatch.setattr(processor.stop_event, 'wait', stop_waiting)
+    processor._capture_frames()
+    processor.cap.read.assert_not_called()
+
+
+def test_video_capture_queue_wait_stops_cleanly(processor, frame):
+    processor.config_manager = Mock()
+    processor.config_manager.get_video_source_config.return_value = {'mode': 'video'}
+    processor.cap = Mock()
+    processor.cap.get.return_value = 30
+    processor.cap.read.return_value = True, frame
+    processor.frame_queue = Mock()
+    processor.frame_queue.empty.return_value = True
+
+    def full(item, timeout):
+        processor.stop_event.set()
+        raise queue.Full
+
+    processor.frame_queue.put.side_effect = full
+    processor._capture_frames()
+    processor.cap.read.assert_called_once()
 
 
 def test_yolo_outputs_and_prediction_settings(processor, frame):
@@ -175,6 +279,32 @@ def test_yolo_worker_forwards_or_drops_result(processor, frame, monkeypatch, ful
     processor.result_queue.put.assert_called_once_with((frame, *prediction), timeout=.1)
 
 
+@pytest.mark.parametrize('stop', [False, True])
+def test_video_inference_retries_full_result_queue_until_delivery_or_stop(
+        processor, frame, monkeypatch, stop):
+    processor.camera.video_fps = 30
+    processor.frame_queue.put(frame)
+    processor.frame_queue.put(None)
+    prediction = (np.zeros((0, 4)), np.array([]), np.array([]))
+    detect = Mock(return_value=prediction)
+    monkeypatch.setattr(processor, '_yolo_detect', detect)
+    processor.result_queue = Mock()
+    attempts = []
+
+    def put(result, timeout):
+        attempts.append(result)
+        if len(attempts) == 1:
+            if stop:
+                processor.stop_event.set()
+            raise queue.Full
+
+    processor.result_queue.put.side_effect = put
+    processor._yolo_worker()
+    assert len(attempts) == (1 if stop else 2)
+    assert all(result[0] is frame for result in attempts)
+    detect.assert_called_once_with(frame)
+
+
 @pytest.mark.parametrize("success", [False, True])
 def test_model_reload_uses_injected_factory(processor, monkeypatch, success):
     processor.paths["model_path"] = "fake.pt"
@@ -204,9 +334,11 @@ def test_video_source_uses_configured_file(processor, tmp_path):
     processor.config_manager = Mock()
     processor.config_manager.get_video_source_config.return_value = {"mode": "video", "video_index": 0}
     cap = Mock()
+    cap.get.return_value = 29.97
     processor.capture_factory = Mock(return_value=cap)
     assert processor._setup_video_source() == (cap, "sample.avi")
     processor.capture_factory.assert_called_once_with(str(path))
+    assert processor.camera.video_fps == 29.97
 
 
 def test_tis_source_uses_wrapper_without_loading_dll(processor, monkeypatch):

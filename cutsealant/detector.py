@@ -35,10 +35,16 @@ class YoloDetector:
                     boxes, scores, categories = ctx._yolo_detect(frame)
                     consecutive_failures = 0
 
-                    try:
-                        ctx.result_queue.put((frame, boxes, scores, categories), timeout=0.1)
-                    except queue.Full:
-                        pass
+                    # File playback preserves every result; live cameras retain
+                    # the bounded-latency drop policy when processing is busy.
+                    video_mode = ctx.camera.video_fps is not None
+                    while not ctx.stop_event.is_set():
+                        try:
+                            ctx.result_queue.put((frame, boxes, scores, categories), timeout=0.1)
+                            break
+                        except queue.Full:
+                            if not video_mode:
+                                break
 
                 except queue.Empty:
                     continue

@@ -2,6 +2,7 @@
 import os
 import platform
 import queue
+import math
 from glob import glob
 
 import cv2
@@ -19,6 +20,7 @@ class CameraSource:
         self.context = context
         self.capture = None
         self.thread = None
+        self.video_fps = None
 
     @staticmethod
     def _opencv_camera_backend():
@@ -37,6 +39,7 @@ class CameraSource:
         ctx = self.context
         try:
             video_config = ctx.config_manager.get_video_source_config()
+            self.video_fps = None
 
             if video_config['mode'] == 'camera':
                 # 一般 USB/UVC 相機
@@ -139,7 +142,8 @@ class CameraSource:
                     return None, None
 
                 source_name = os.path.basename(video_file)
-                print(f"Video file opened: {video_file}")
+                self.video_fps = self._get_video_fps(cap)
+                print(f"Video file opened: {video_file} at {self.video_fps:g} FPS (normal speed)")
 
             else:
                 error_msg = f"Invalid video source mode: {video_config['mode']}. Supported modes: 'camera', 'dfk_camera', 'video'"
@@ -155,11 +159,33 @@ class CameraSource:
                 ctx.logger.log_error("video_source_init_error", e)
             raise
 
+    def _get_video_fps(self, capture=None):
+        """Use file metadata, falling back to configured FPS for unknown rates."""
+        ctx = self.context
+        try:
+            fps = float((capture if capture is not None else ctx.cap).get(cv2.CAP_PROP_FPS))
+        except (TypeError, ValueError, OverflowError):
+            fps = 0
+        if not math.isfinite(fps) or fps <= 0:
+            fps = float(ctx.detection_config.get('fps', 30))
+            if not math.isfinite(fps) or fps <= 0:
+                fps = 30.0
+        return fps
+
     def _capture_frames(self):
         """Capture frames from video source with enhanced fault tolerance for 24/7 operation"""
         ctx = self.context
         consecutive_failures = 0
         max_failures = 50  # Increased from 10 to 50 for better tolerance (~5 seconds)
+        video_mode = ctx.config_manager.get_video_source_config()['mode'] == 'video'
+        monotonic = getattr(ctx.clock, 'monotonic', ctx.clock.time)
+        if video_mode:
+            if self.video_fps is None:
+                self.video_fps = self._get_video_fps()
+            frame_interval = 1.0 / self.video_fps
+            # initialize() queues the first frame. Wait one interval even if
+            # inference has already consumed it before this worker starts.
+            next_frame_at = monotonic() + frame_interval
 
         try:
             while not ctx.stop_event.is_set():
@@ -180,6 +206,10 @@ class CameraSource:
                         break
 
                 try:
+                    if video_mode:
+                        delay = next_frame_at - monotonic()
+                        if delay > 0 and ctx.stop_event.wait(delay):
+                            break
                     ret, frame = ctx.cap.read()
                     if not ret:
                         consecutive_failures += 1
@@ -218,10 +248,25 @@ class CameraSource:
                     ctx.last_frame_received_time = ctx.clock.time()
                     ctx.idle_warning_logged = False
 
-                    try:
-                        ctx.frame_queue.put(frame, timeout=0.1)
-                    except queue.Full:
-                        pass
+                    if video_mode:
+                        # A file can wait for inference; dropping frames would
+                        # skip source time and hide case/base transitions.
+                        while not ctx.stop_event.is_set():
+                            try:
+                                ctx.frame_queue.put(frame, timeout=0.1)
+                                break
+                            except queue.Full:
+                                continue
+                        now = monotonic()
+                        # Preserve cadence without racing to catch up after lag.
+                        next_frame_at += frame_interval
+                        if now > next_frame_at:
+                            next_frame_at = now + frame_interval
+                    else:
+                        try:
+                            ctx.frame_queue.put(frame, timeout=0.1)
+                        except queue.Full:
+                            pass
 
                 except Exception as e:
                     error_msg = f"Capture thread error: {e}"
