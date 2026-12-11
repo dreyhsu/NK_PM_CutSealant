@@ -1,0 +1,3352 @@
+{
+  "counts": {
+    "ok": 16,
+    "ng": 1
+  },
+  "baseline": {
+    "correct": 5,
+    "false_ng": 12,
+    "false_pass": 0
+  },
+  "optimized": {
+    "correct": 17,
+    "false_ng": 0,
+    "false_pass": 0
+  },
+  "seed_checks": {
+    "correct": 136,
+    "total": 136,
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      42,
+      123,
+      999
+    ]
+  },
+  "perturbation_checks": {
+    "correct": 68,
+    "total": 68,
+    "conditions": "gain 0.8/1.2; resize 0.8 INTER_AREA / 1.2 INTER_LINEAR; seed 42"
+  },
+  "config": {
+    "fps": 15,
+    "stop_threshold_seconds": 1.0,
+    "distance_threshold_pixels": 10,
+    "expected_case_count": 4,
+    "kmeans_clusters": 3,
+    "kmeans_rounds": 10,
+    "absent_tolerance_frames": 5,
+    "result_hold_min_seconds": 2.0,
+    "case_pass_consecutive_frames": 2,
+    "case_fail_consecutive_frames": 5,
+    "screw_removal_enabled": false,
+    "sealant_thickness_enabled": true,
+    "sealant_min_width_ratio": 0.015,
+    "sealant_thin_run_ratio": 0.05,
+    "sealant_relative_width_ratio": 0.5,
+    "sealant_min_polygon_solidity": 0.98,
+    "screw_min_radius_ratio": 0.025,
+    "screw_max_radius_ratio": 0.1,
+    "screw_corner_width_ratio": 0.23,
+    "screw_corner_height_ratio": 0.17
+  },
+  "limitations": [
+    "The 16 OK images come from four carrier captures; only one NG example is provided.",
+    "Thresholds were selected using these images, so these are calibration results, not independent accuracy estimates.",
+    "Relative width detects local thinning; uniform global thinness requires relative ratio 0 and independently validated absolute width.",
+    "Screw removal remains disabled because it severs the sealant loop in some healthy images."
+  ],
+  "images": [
+    {
+      "id": 1,
+      "image": "transfer/ok/20261211_161232_946575_carrier_000001_position_01_frame_000001848.png",
+      "sha256": "fd66c4586835852322ad3e93e85ddc55f3c405b78770b398de715a5775461140",
+      "ground_truth": "Pass",
+      "baseline": {
+        "id": 1,
+        "label": "ok",
+        "name": "20261211_161232_946575_carrier_000001_position_01_frame_000001848.png",
+        "shape": [
+          138,
+          84
+        ],
+        "result": "Pass",
+        "convex": true,
+        "reason": "",
+        "minimum_width": 1.0,
+        "thin_runs": []
+      },
+      "optimized_result": "Pass",
+      "shape_source": "inner",
+      "polygon_solidity": 1.0,
+      "shape_passed": true,
+      "thickness_check": {
+        "passed": true,
+        "required_width_pixels": 1.26,
+        "required_run_length_pixels": 4.2,
+        "configured_width_pixels": 1.26,
+        "reference_width_pixels": 3.0,
+        "minimum_observed_width_pixels": 1.0,
+        "thin_segments": [],
+        "reason": ""
+      },
+      "overlay": "transfer/evaluation/overlays/ok/20261211_161232_946575_carrier_000001_position_01_frame_000001848.png.inspection.png",
+      "seed_results": [
+        {
+          "seed": 0,
+          "result": "Pass"
+        },
+        {
+          "seed": 1,
+          "result": "Pass"
+        },
+        {
+          "seed": 2,
+          "result": "Pass"
+        },
+        {
+          "seed": 3,
+          "result": "Pass"
+        },
+        {
+          "seed": 4,
+          "result": "Pass"
+        },
+        {
+          "seed": 42,
+          "result": "Pass"
+        },
+        {
+          "seed": 123,
+          "result": "Pass"
+        },
+        {
+          "seed": 999,
+          "result": "Pass"
+        }
+      ],
+      "stress_results": [
+        {
+          "variant": "darker",
+          "result": "Pass"
+        },
+        {
+          "variant": "brighter",
+          "result": "Pass"
+        },
+        {
+          "variant": "smaller",
+          "result": "Pass"
+        },
+        {
+          "variant": "larger",
+          "result": "Pass"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "image": "transfer/ok/20261211_161232_946575_carrier_000001_position_02_frame_000001848.png",
+      "sha256": "9b42e1a06189bd4cb0d4cea5e9bd03e4af6daa16e5df1482a305669c71d6c18d",
+      "ground_truth": "Pass",
+      "baseline": {
+        "id": 2,
+        "label": "ok",
+        "name": "20261211_161232_946575_carrier_000001_position_02_frame_000001848.png",
+        "shape": [
+          134,
+          83
+        ],
+        "result": "Pass",
+        "convex": true,
+        "reason": "",
+        "minimum_width": 1.0,
+        "thin_runs": []
+      },
+      "optimized_result": "Pass",
+      "shape_source": "inner",
+      "polygon_solidity": 1.0,
+      "shape_passed": true,
+      "thickness_check": {
+        "passed": true,
+        "required_width_pixels": 1.2449999999999999,
+        "required_run_length_pixels": 4.15,
+        "configured_width_pixels": 1.2449999999999999,
+        "reference_width_pixels": 3.0,
+        "minimum_observed_width_pixels": 1.0,
+        "thin_segments": [],
+        "reason": ""
+      },
+      "overlay": "transfer/evaluation/overlays/ok/20261211_161232_946575_carrier_000001_position_02_frame_000001848.png.inspection.png",
+      "seed_results": [
+        {
+          "seed": 0,
+          "result": "Pass"
+        },
+        {
+          "seed": 1,
+          "result": "Pass"
+        },
+        {
+          "seed": 2,
+          "result": "Pass"
+        },
+        {
+          "seed": 3,
+          "result": "Pass"
+        },
+        {
+          "seed": 4,
+          "result": "Pass"
+        },
+        {
+          "seed": 42,
+          "result": "Pass"
+        },
+        {
+          "seed": 123,
+          "result": "Pass"
+        },
+        {
+          "seed": 999,
+          "result": "Pass"
+        }
+      ],
+      "stress_results": [
+        {
+          "variant": "darker",
+          "result": "Pass"
+        },
+        {
+          "variant": "brighter",
+          "result": "Pass"
+        },
+        {
+          "variant": "smaller",
+          "result": "Pass"
+        },
+        {
+          "variant": "larger",
+          "result": "Pass"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "image": "transfer/ok/20261211_161232_946575_carrier_000001_position_03_frame_000001848.png",
+      "sha256": "a878bb0fcd2ba86133e8c83253af48babd3eba28971ad95384814e19c782fba7",
+      "ground_truth": "Pass",
+      "baseline": {
+        "id": 3,
+        "label": "ok",
+        "name": "20261211_161232_946575_carrier_000001_position_03_frame_000001848.png",
+        "shape": [
+          147,
+          84
+        ],
+        "result": "Pass",
+        "convex": true,
+        "reason": "",
+        "minimum_width": 1.0,
+        "thin_runs": []
+      },
+      "optimized_result": "Pass",
+      "shape_source": "inner",
+      "polygon_solidity": 1.0,
+      "shape_passed": true,
+      "thickness_check": {
+        "passed": true,
+        "required_width_pixels": 1.0,
+        "required_run_length_pixels": 4.2,
+        "configured_width_pixels": 1.26,
+        "reference_width_pixels": 2.0,
+        "minimum_observed_width_pixels": 1.0,
+        "thin_segments": [],
+        "reason": ""
+      },
+      "overlay": "transfer/evaluation/overlays/ok/20261211_161232_946575_carrier_000001_position_03_frame_000001848.png.inspection.png",
+      "seed_results": [
+        {
+          "seed": 0,
+          "result": "Pass"
+        },
+        {
+          "seed": 1,
+          "result": "Pass"
+        },
+        {
+          "seed": 2,
+          "result": "Pass"
+        },
+        {
+          "seed": 3,
+          "result": "Pass"
+        },
+        {
+          "seed": 4,
+          "result": "Pass"
+        },
+        {
+          "seed": 42,
+          "result": "Pass"
+        },
+        {
+          "seed": 123,
+          "result": "Pass"
+        },
+        {
+          "seed": 999,
+          "result": "Pass"
+        }
+      ],
+      "stress_results": [
+        {
+          "variant": "darker",
+          "result": "Pass"
+        },
+        {
+          "variant": "brighter",
+          "result": "Pass"
+        },
+        {
+          "variant": "smaller",
+          "result": "Pass"
+        },
+        {
+          "variant": "larger",
+          "result": "Pass"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "image": "transfer/ok/20261211_161232_946575_carrier_000001_position_04_frame_000001848.png",
+      "sha256": "ecb921ce1a4b266971b60a011021258f34980b4c076bb4e08d2c41672559aa2a",
+      "ground_truth": "Pass",
+      "baseline": {
+        "id": 4,
+        "label": "ok",
+        "name": "20261211_161232_946575_carrier_000001_position_04_frame_000001848.png",
+        "shape": [
+          140,
+          87
+        ],
+        "result": "Pass",
+        "convex": true,
+        "reason": "",
+        "minimum_width": 1.0,
+        "thin_runs": []
+      },
+      "optimized_result": "Pass",
+      "shape_source": "inner",
+      "polygon_solidity": 1.0,
+      "shape_passed": true,
+      "thickness_check": {
+        "passed": true,
+        "required_width_pixels": 1.0,
+        "required_run_length_pixels": 4.3500000000000005,
+        "configured_width_pixels": 1.305,
+        "reference_width_pixels": 2.0,
+        "minimum_observed_width_pixels": 1.0,
+        "thin_segments": [],
+        "reason": ""
+      },
+      "overlay": "transfer/evaluation/overlays/ok/20261211_161232_946575_carrier_000001_position_04_frame_000001848.png.inspection.png",
+      "seed_results": [
+        {
+          "seed": 0,
+          "result": "Pass"
+        },
+        {
+          "seed": 1,
+          "result": "Pass"
+        },
+        {
+          "seed": 2,
+          "result": "Pass"
+        },
+        {
+          "seed": 3,
+          "result": "Pass"
+        },
+        {
+          "seed": 4,
+          "result": "Pass"
+        },
+        {
+          "seed": 42,
+          "result": "Pass"
+        },
+        {
+          "seed": 123,
+          "result": "Pass"
+        },
+        {
+          "seed": 999,
+          "result": "Pass"
+        }
+      ],
+      "stress_results": [
+        {
+          "variant": "darker",
+          "result": "Pass"
+        },
+        {
+          "variant": "brighter",
+          "result": "Pass"
+        },
+        {
+          "variant": "smaller",
+          "result": "Pass"
+        },
+        {
+          "variant": "larger",
+          "result": "Pass"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "image": "transfer/ok/20261211_161232_946575_carrier_000002_position_01_frame_000004780.png",
+      "sha256": "3be103e83d16678557ac9e952efb4f0d43482a894e045972bd5741ad2283edb7",
+      "ground_truth": "Pass",
+      "baseline": {
+        "id": 5,
+        "label": "ok",
+        "name": "20261211_161232_946575_carrier_000002_position_01_frame_000004780.png",
+        "shape": [
+          128,
+          78
+        ],
+        "result": "NG",
+        "convex": true,
+        "reason": "Sustained thin sealant",
+        "minimum_width": 1.0,
+        "thin_runs": [
+          {
+            "start": [
+              37,
+              5
+            ],
+            "end": [
+              59,
+              5
+            ],
+            "length": 23.0
+          },
+          {
+            "start": [
+              65,
+              8
+            ],
+            "end": [
+              65,
+              12
+            ],
+            "length": 5.0
+          },
+          {
+            "start": [
+              66,
+              14
+            ],
+            "end": [
+              67,
+              31
+            ],
+            "length": 18.414213562373096
+          },
+          {
+            "start": [
+              65,
+              40
+            ],
+            "end": [
+              65,
+              50
+            ],
+            "length": 11.0
+          },
+          {
+            "start": [
+              69,
+              56
+            ],
+            "end": [
+              69,
+              71
+            ],
+            "length": 16.0
+          },
+          {
+            "start": [
+              70,
+              93
+            ],
+            "end": [
+              70,
+              99
+            ],
+            "length": 7.0
+          },
+          {
+            "start": [
+              70,
+              102
+            ],
+            "end": [
+              70,
+              109
+            ],
+            "length": 8.0
+          },
+          {
+            "start": [
+              57,
+              122
+            ],
+            "end": [
+              51,
+              122
+            ],
+            "length": 7.0
+          },
+          {
+            "start": [
+              39,
+              123
+            ],
+            "end": [
+              28,
+              123
+            ],
+            "length": 12.0
+          },
+          {
+            "start": [
+              15,
+              89
+            ],
+            "end": [
+              15,
+              86
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              12,
+              65
+            ],
+            "end": [
+              12,
+              62
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              14,
+              56
+            ],
+            "end": [
+              14,
+              52
+            ],
+            "length": 5.0
+          },
+          {
+            "start": [
+              15,
+              48
+            ],
+            "end": [
+              15,
+              43
+            ],
+            "length": 6.0
+          },
+          {
+            "start": [
+              11,
+              29
+            ],
+            "end": [
+              11,
+              21
+            ],
+            "length": 9.0
+          }
+        ]
+      },
+      "optimized_result": "Pass",
+      "shape_source": "inner",
+      "polygon_solidity": 1.0,
+      "shape_passed": true,
+      "thickness_check": {
+        "passed": true,
+        "required_width_pixels": 1.0,
+        "required_run_length_pixels": 3.9000000000000004,
+        "configured_width_pixels": 1.17,
+        "reference_width_pixels": 1.4142135381698608,
+        "minimum_observed_width_pixels": 1.0,
+        "thin_segments": [],
+        "reason": ""
+      },
+      "overlay": "transfer/evaluation/overlays/ok/20261211_161232_946575_carrier_000002_position_01_frame_000004780.png.inspection.png",
+      "seed_results": [
+        {
+          "seed": 0,
+          "result": "Pass"
+        },
+        {
+          "seed": 1,
+          "result": "Pass"
+        },
+        {
+          "seed": 2,
+          "result": "Pass"
+        },
+        {
+          "seed": 3,
+          "result": "Pass"
+        },
+        {
+          "seed": 4,
+          "result": "Pass"
+        },
+        {
+          "seed": 42,
+          "result": "Pass"
+        },
+        {
+          "seed": 123,
+          "result": "Pass"
+        },
+        {
+          "seed": 999,
+          "result": "Pass"
+        }
+      ],
+      "stress_results": [
+        {
+          "variant": "darker",
+          "result": "Pass"
+        },
+        {
+          "variant": "brighter",
+          "result": "Pass"
+        },
+        {
+          "variant": "smaller",
+          "result": "Pass"
+        },
+        {
+          "variant": "larger",
+          "result": "Pass"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "image": "transfer/ok/20261211_161232_946575_carrier_000002_position_02_frame_000004780.png",
+      "sha256": "268d4ecac34b8f2b1e34cef7a5cc8a3354ae9336b91a63a761161acf2f0536f4",
+      "ground_truth": "Pass",
+      "baseline": {
+        "id": 6,
+        "label": "ok",
+        "name": "20261211_161232_946575_carrier_000002_position_02_frame_000004780.png",
+        "shape": [
+          124,
+          73
+        ],
+        "result": "NG",
+        "convex": true,
+        "reason": "Sustained thin sealant",
+        "minimum_width": 1.0,
+        "thin_runs": [
+          {
+            "start": [
+              10,
+              4
+            ],
+            "end": [
+              32,
+              4
+            ],
+            "length": 23.0
+          },
+          {
+            "start": [
+              60,
+              16
+            ],
+            "end": [
+              60,
+              21
+            ],
+            "length": 6.0
+          },
+          {
+            "start": [
+              58,
+              38
+            ],
+            "end": [
+              58,
+              44
+            ],
+            "length": 7.0
+          },
+          {
+            "start": [
+              59,
+              78
+            ],
+            "end": [
+              59,
+              81
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              64,
+              91
+            ],
+            "end": [
+              64,
+              96
+            ],
+            "length": 6.0
+          },
+          {
+            "start": [
+              64,
+              99
+            ],
+            "end": [
+              64,
+              107
+            ],
+            "length": 9.0
+          },
+          {
+            "start": [
+              40,
+              120
+            ],
+            "end": [
+              11,
+              118
+            ],
+            "length": 31.414213562373096
+          },
+          {
+            "start": [
+              10,
+              111
+            ],
+            "end": [
+              10,
+              108
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              9,
+              91
+            ],
+            "end": [
+              9,
+              86
+            ],
+            "length": 6.0
+          },
+          {
+            "start": [
+              10,
+              83
+            ],
+            "end": [
+              10,
+              74
+            ],
+            "length": 10.0
+          },
+          {
+            "start": [
+              8,
+              55
+            ],
+            "end": [
+              8,
+              51
+            ],
+            "length": 5.0
+          },
+          {
+            "start": [
+              9,
+              47
+            ],
+            "end": [
+              9,
+              41
+            ],
+            "length": 7.0
+          },
+          {
+            "start": [
+              5,
+              28
+            ],
+            "end": [
+              5,
+              19
+            ],
+            "length": 10.0
+          },
+          {
+            "start": [
+              8,
+              10
+            ],
+            "end": [
+              8,
+              6
+            ],
+            "length": 5.0
+          }
+        ]
+      },
+      "optimized_result": "Pass",
+      "shape_source": "inner",
+      "polygon_solidity": 1.0,
+      "shape_passed": true,
+      "thickness_check": {
+        "passed": true,
+        "required_width_pixels": 1.0,
+        "required_run_length_pixels": 3.6500000000000004,
+        "configured_width_pixels": 1.095,
+        "reference_width_pixels": 1.4142135381698608,
+        "minimum_observed_width_pixels": 1.0,
+        "thin_segments": [],
+        "reason": ""
+      },
+      "overlay": "transfer/evaluation/overlays/ok/20261211_161232_946575_carrier_000002_position_02_frame_000004780.png.inspection.png",
+      "seed_results": [
+        {
+          "seed": 0,
+          "result": "Pass"
+        },
+        {
+          "seed": 1,
+          "result": "Pass"
+        },
+        {
+          "seed": 2,
+          "result": "Pass"
+        },
+        {
+          "seed": 3,
+          "result": "Pass"
+        },
+        {
+          "seed": 4,
+          "result": "Pass"
+        },
+        {
+          "seed": 42,
+          "result": "Pass"
+        },
+        {
+          "seed": 123,
+          "result": "Pass"
+        },
+        {
+          "seed": 999,
+          "result": "Pass"
+        }
+      ],
+      "stress_results": [
+        {
+          "variant": "darker",
+          "result": "Pass"
+        },
+        {
+          "variant": "brighter",
+          "result": "Pass"
+        },
+        {
+          "variant": "smaller",
+          "result": "Pass"
+        },
+        {
+          "variant": "larger",
+          "result": "Pass"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "image": "transfer/ok/20261211_161232_946575_carrier_000002_position_03_frame_000004780.png",
+      "sha256": "6041e6c4ff1a1cae62f63c977a7492256e9361d88c11aa7e040db21681befc2d",
+      "ground_truth": "Pass",
+      "baseline": {
+        "id": 7,
+        "label": "ok",
+        "name": "20261211_161232_946575_carrier_000002_position_03_frame_000004780.png",
+        "shape": [
+          133,
+          78
+        ],
+        "result": "NG",
+        "convex": true,
+        "reason": "Sustained thin sealant",
+        "minimum_width": 1.0,
+        "thin_runs": [
+          {
+            "start": [
+              48,
+              5
+            ],
+            "end": [
+              57,
+              5
+            ],
+            "length": 10.0
+          },
+          {
+            "start": [
+              64,
+              9
+            ],
+            "end": [
+              64,
+              13
+            ],
+            "length": 5.0
+          },
+          {
+            "start": [
+              66,
+              20
+            ],
+            "end": [
+              66,
+              36
+            ],
+            "length": 17.0
+          },
+          {
+            "start": [
+              64,
+              48
+            ],
+            "end": [
+              64,
+              52
+            ],
+            "length": 5.0
+          },
+          {
+            "start": [
+              68,
+              58
+            ],
+            "end": [
+              68,
+              73
+            ],
+            "length": 16.0
+          },
+          {
+            "start": [
+              64,
+              82
+            ],
+            "end": [
+              64,
+              88
+            ],
+            "length": 7.0
+          },
+          {
+            "start": [
+              69,
+              97
+            ],
+            "end": [
+              69,
+              113
+            ],
+            "length": 17.0
+          },
+          {
+            "start": [
+              55,
+              127
+            ],
+            "end": [
+              44,
+              127
+            ],
+            "length": 12.0
+          },
+          {
+            "start": [
+              31,
+              128
+            ],
+            "end": [
+              25,
+              128
+            ],
+            "length": 7.0
+          },
+          {
+            "start": [
+              13,
+              84
+            ],
+            "end": [
+              13,
+              76
+            ],
+            "length": 9.0
+          },
+          {
+            "start": [
+              12,
+              57
+            ],
+            "end": [
+              12,
+              53
+            ],
+            "length": 5.0
+          },
+          {
+            "start": [
+              13,
+              49
+            ],
+            "end": [
+              13,
+              46
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              9,
+              31
+            ],
+            "end": [
+              9,
+              27
+            ],
+            "length": 5.0
+          },
+          {
+            "start": [
+              9,
+              25
+            ],
+            "end": [
+              9,
+              22
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              12,
+              12
+            ],
+            "end": [
+              12,
+              9
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              18,
+              6
+            ],
+            "end": [
+              35,
+              6
+            ],
+            "length": 18.0
+          }
+        ]
+      },
+      "optimized_result": "Pass",
+      "shape_source": "inner",
+      "polygon_solidity": 1.0,
+      "shape_passed": true,
+      "thickness_check": {
+        "passed": true,
+        "required_width_pixels": 1.0,
+        "required_run_length_pixels": 3.9000000000000004,
+        "configured_width_pixels": 1.17,
+        "reference_width_pixels": 1.0,
+        "minimum_observed_width_pixels": 1.0,
+        "thin_segments": [],
+        "reason": ""
+      },
+      "overlay": "transfer/evaluation/overlays/ok/20261211_161232_946575_carrier_000002_position_03_frame_000004780.png.inspection.png",
+      "seed_results": [
+        {
+          "seed": 0,
+          "result": "Pass"
+        },
+        {
+          "seed": 1,
+          "result": "Pass"
+        },
+        {
+          "seed": 2,
+          "result": "Pass"
+        },
+        {
+          "seed": 3,
+          "result": "Pass"
+        },
+        {
+          "seed": 4,
+          "result": "Pass"
+        },
+        {
+          "seed": 42,
+          "result": "Pass"
+        },
+        {
+          "seed": 123,
+          "result": "Pass"
+        },
+        {
+          "seed": 999,
+          "result": "Pass"
+        }
+      ],
+      "stress_results": [
+        {
+          "variant": "darker",
+          "result": "Pass"
+        },
+        {
+          "variant": "brighter",
+          "result": "Pass"
+        },
+        {
+          "variant": "smaller",
+          "result": "Pass"
+        },
+        {
+          "variant": "larger",
+          "result": "Pass"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "image": "transfer/ok/20261211_161232_946575_carrier_000002_position_04_frame_000004780.png",
+      "sha256": "7ebd95207063a35a1122eead5e2ea6a7ee192bd51c2e68821fb7bb0904934a11",
+      "ground_truth": "Pass",
+      "baseline": {
+        "id": 8,
+        "label": "ok",
+        "name": "20261211_161232_946575_carrier_000002_position_04_frame_000004780.png",
+        "shape": [
+          130,
+          77
+        ],
+        "result": "NG",
+        "convex": false,
+        "reason": "Sustained thin sealant",
+        "minimum_width": 1.0,
+        "thin_runs": [
+          {
+            "start": [
+              20,
+              5
+            ],
+            "end": [
+              40,
+              5
+            ],
+            "length": 21.0
+          },
+          {
+            "start": [
+              66,
+              25
+            ],
+            "end": [
+              66,
+              35
+            ],
+            "length": 11.0
+          },
+          {
+            "start": [
+              64,
+              46
+            ],
+            "end": [
+              64,
+              50
+            ],
+            "length": 5.0
+          },
+          {
+            "start": [
+              68,
+              56
+            ],
+            "end": [
+              68,
+              62
+            ],
+            "length": 7.0
+          },
+          {
+            "start": [
+              65,
+              80
+            ],
+            "end": [
+              65,
+              87
+            ],
+            "length": 8.0
+          },
+          {
+            "start": [
+              70,
+              104
+            ],
+            "end": [
+              70,
+              109
+            ],
+            "length": 6.0
+          },
+          {
+            "start": [
+              33,
+              126
+            ],
+            "end": [
+              29,
+              126
+            ],
+            "length": 5.0
+          },
+          {
+            "start": [
+              14,
+              93
+            ],
+            "end": [
+              14,
+              90
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              15,
+              85
+            ],
+            "end": [
+              15,
+              82
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              11,
+              66
+            ],
+            "end": [
+              11,
+              63
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              13,
+              56
+            ],
+            "end": [
+              13,
+              52
+            ],
+            "length": 5.0
+          }
+        ]
+      },
+      "optimized_result": "Pass",
+      "shape_source": "inner",
+      "polygon_solidity": 1.0,
+      "shape_passed": true,
+      "thickness_check": {
+        "passed": true,
+        "required_width_pixels": 1.0,
+        "required_run_length_pixels": 3.85,
+        "configured_width_pixels": 1.155,
+        "reference_width_pixels": 2.0,
+        "minimum_observed_width_pixels": 1.0,
+        "thin_segments": [],
+        "reason": ""
+      },
+      "overlay": "transfer/evaluation/overlays/ok/20261211_161232_946575_carrier_000002_position_04_frame_000004780.png.inspection.png",
+      "seed_results": [
+        {
+          "seed": 0,
+          "result": "Pass"
+        },
+        {
+          "seed": 1,
+          "result": "Pass"
+        },
+        {
+          "seed": 2,
+          "result": "Pass"
+        },
+        {
+          "seed": 3,
+          "result": "Pass"
+        },
+        {
+          "seed": 4,
+          "result": "Pass"
+        },
+        {
+          "seed": 42,
+          "result": "Pass"
+        },
+        {
+          "seed": 123,
+          "result": "Pass"
+        },
+        {
+          "seed": 999,
+          "result": "Pass"
+        }
+      ],
+      "stress_results": [
+        {
+          "variant": "darker",
+          "result": "Pass"
+        },
+        {
+          "variant": "brighter",
+          "result": "Pass"
+        },
+        {
+          "variant": "smaller",
+          "result": "Pass"
+        },
+        {
+          "variant": "larger",
+          "result": "Pass"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "image": "transfer/ok/20261211_161232_946575_carrier_000003_position_01_frame_000006905.png",
+      "sha256": "d6203d646c54ef3f9ae626cc314ebe4ecbab9340be1ba9c6f050e592fdaaf16c",
+      "ground_truth": "Pass",
+      "baseline": {
+        "id": 9,
+        "label": "ok",
+        "name": "20261211_161232_946575_carrier_000003_position_01_frame_000006905.png",
+        "shape": [
+          128,
+          78
+        ],
+        "result": "NG",
+        "convex": true,
+        "reason": "Sustained thin sealant",
+        "minimum_width": 1.0,
+        "thin_runs": [
+          {
+            "start": [
+              17,
+              6
+            ],
+            "end": [
+              47,
+              6
+            ],
+            "length": 31.0
+          },
+          {
+            "start": [
+              65,
+              11
+            ],
+            "end": [
+              65,
+              14
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              67,
+              26
+            ],
+            "end": [
+              67,
+              35
+            ],
+            "length": 10.0
+          },
+          {
+            "start": [
+              64,
+              40
+            ],
+            "end": [
+              64,
+              44
+            ],
+            "length": 5.0
+          },
+          {
+            "start": [
+              65,
+              79
+            ],
+            "end": [
+              65,
+              87
+            ],
+            "length": 9.0
+          },
+          {
+            "start": [
+              56,
+              123
+            ],
+            "end": [
+              40,
+              123
+            ],
+            "length": 17.0
+          },
+          {
+            "start": [
+              27,
+              124
+            ],
+            "end": [
+              18,
+              124
+            ],
+            "length": 10.0
+          },
+          {
+            "start": [
+              12,
+              106
+            ],
+            "end": [
+              12,
+              100
+            ],
+            "length": 7.0
+          },
+          {
+            "start": [
+              14,
+              91
+            ],
+            "end": [
+              14,
+              88
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              15,
+              84
+            ],
+            "end": [
+              15,
+              81
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              13,
+              58
+            ],
+            "end": [
+              13,
+              55
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              14,
+              51
+            ],
+            "end": [
+              14,
+              43
+            ],
+            "length": 9.0
+          },
+          {
+            "start": [
+              10,
+              29
+            ],
+            "end": [
+              10,
+              22
+            ],
+            "length": 8.0
+          }
+        ]
+      },
+      "optimized_result": "Pass",
+      "shape_source": "inner",
+      "polygon_solidity": 1.0,
+      "shape_passed": true,
+      "thickness_check": {
+        "passed": true,
+        "required_width_pixels": 1.0,
+        "required_run_length_pixels": 3.9000000000000004,
+        "configured_width_pixels": 1.17,
+        "reference_width_pixels": 1.0,
+        "minimum_observed_width_pixels": 1.0,
+        "thin_segments": [],
+        "reason": ""
+      },
+      "overlay": "transfer/evaluation/overlays/ok/20261211_161232_946575_carrier_000003_position_01_frame_000006905.png.inspection.png",
+      "seed_results": [
+        {
+          "seed": 0,
+          "result": "Pass"
+        },
+        {
+          "seed": 1,
+          "result": "Pass"
+        },
+        {
+          "seed": 2,
+          "result": "Pass"
+        },
+        {
+          "seed": 3,
+          "result": "Pass"
+        },
+        {
+          "seed": 4,
+          "result": "Pass"
+        },
+        {
+          "seed": 42,
+          "result": "Pass"
+        },
+        {
+          "seed": 123,
+          "result": "Pass"
+        },
+        {
+          "seed": 999,
+          "result": "Pass"
+        }
+      ],
+      "stress_results": [
+        {
+          "variant": "darker",
+          "result": "Pass"
+        },
+        {
+          "variant": "brighter",
+          "result": "Pass"
+        },
+        {
+          "variant": "smaller",
+          "result": "Pass"
+        },
+        {
+          "variant": "larger",
+          "result": "Pass"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "image": "transfer/ok/20261211_161232_946575_carrier_000003_position_02_frame_000006905.png",
+      "sha256": "e0bfc1ca031bb65feb1826adc9cd78f52cc0b1e4ea18cdfda61608a3cbb05e25",
+      "ground_truth": "Pass",
+      "baseline": {
+        "id": 10,
+        "label": "ok",
+        "name": "20261211_161232_946575_carrier_000003_position_02_frame_000006905.png",
+        "shape": [
+          124,
+          73
+        ],
+        "result": "NG",
+        "convex": false,
+        "reason": "Sustained thin sealant",
+        "minimum_width": 1.0,
+        "thin_runs": [
+          {
+            "start": [
+              12,
+              4
+            ],
+            "end": [
+              38,
+              4
+            ],
+            "length": 27.0
+          },
+          {
+            "start": [
+              60,
+              16
+            ],
+            "end": [
+              60,
+              20
+            ],
+            "length": 5.0
+          },
+          {
+            "start": [
+              58,
+              38
+            ],
+            "end": [
+              58,
+              46
+            ],
+            "length": 9.0
+          },
+          {
+            "start": [
+              62,
+              53
+            ],
+            "end": [
+              62,
+              60
+            ],
+            "length": 8.0
+          },
+          {
+            "start": [
+              59,
+              77
+            ],
+            "end": [
+              59,
+              85
+            ],
+            "length": 9.0
+          },
+          {
+            "start": [
+              64,
+              100
+            ],
+            "end": [
+              64,
+              106
+            ],
+            "length": 7.0
+          },
+          {
+            "start": [
+              51,
+              120
+            ],
+            "end": [
+              42,
+              120
+            ],
+            "length": 10.0
+          },
+          {
+            "start": [
+              26,
+              121
+            ],
+            "end": [
+              12,
+              121
+            ],
+            "length": 15.0
+          },
+          {
+            "start": [
+              10,
+              119
+            ],
+            "end": [
+              10,
+              116
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              7,
+              103
+            ],
+            "end": [
+              7,
+              96
+            ],
+            "length": 8.0
+          },
+          {
+            "start": [
+              8,
+              93
+            ],
+            "end": [
+              8,
+              90
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              9,
+              86
+            ],
+            "end": [
+              9,
+              83
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              9,
+              78
+            ],
+            "end": [
+              9,
+              71
+            ],
+            "length": 8.0
+          },
+          {
+            "start": [
+              8,
+              52
+            ],
+            "end": [
+              8,
+              48
+            ],
+            "length": 5.0
+          }
+        ]
+      },
+      "optimized_result": "Pass",
+      "shape_source": "inner",
+      "polygon_solidity": 1.0,
+      "shape_passed": true,
+      "thickness_check": {
+        "passed": true,
+        "required_width_pixels": 1.0,
+        "required_run_length_pixels": 3.6500000000000004,
+        "configured_width_pixels": 1.095,
+        "reference_width_pixels": 1.0,
+        "minimum_observed_width_pixels": 1.0,
+        "thin_segments": [],
+        "reason": ""
+      },
+      "overlay": "transfer/evaluation/overlays/ok/20261211_161232_946575_carrier_000003_position_02_frame_000006905.png.inspection.png",
+      "seed_results": [
+        {
+          "seed": 0,
+          "result": "Pass"
+        },
+        {
+          "seed": 1,
+          "result": "Pass"
+        },
+        {
+          "seed": 2,
+          "result": "Pass"
+        },
+        {
+          "seed": 3,
+          "result": "Pass"
+        },
+        {
+          "seed": 4,
+          "result": "Pass"
+        },
+        {
+          "seed": 42,
+          "result": "Pass"
+        },
+        {
+          "seed": 123,
+          "result": "Pass"
+        },
+        {
+          "seed": 999,
+          "result": "Pass"
+        }
+      ],
+      "stress_results": [
+        {
+          "variant": "darker",
+          "result": "Pass"
+        },
+        {
+          "variant": "brighter",
+          "result": "Pass"
+        },
+        {
+          "variant": "smaller",
+          "result": "Pass"
+        },
+        {
+          "variant": "larger",
+          "result": "Pass"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "image": "transfer/ok/20261211_161232_946575_carrier_000003_position_03_frame_000006905.png",
+      "sha256": "a65cbee293bac850aeaed3e40964fb1134022f75120d2343a6f3514bb2c49d1c",
+      "ground_truth": "Pass",
+      "baseline": {
+        "id": 11,
+        "label": "ok",
+        "name": "20261211_161232_946575_carrier_000003_position_03_frame_000006905.png",
+        "shape": [
+          133,
+          79
+        ],
+        "result": "NG",
+        "convex": false,
+        "reason": "Sustained thin sealant",
+        "minimum_width": 1.0,
+        "thin_runs": [
+          {
+            "start": [
+              34,
+              6
+            ],
+            "end": [
+              51,
+              6
+            ],
+            "length": 18.0
+          },
+          {
+            "start": [
+              64,
+              9
+            ],
+            "end": [
+              64,
+              13
+            ],
+            "length": 5.0
+          },
+          {
+            "start": [
+              66,
+              19
+            ],
+            "end": [
+              66,
+              36
+            ],
+            "length": 18.0
+          },
+          {
+            "start": [
+              64,
+              47
+            ],
+            "end": [
+              64,
+              52
+            ],
+            "length": 6.0
+          },
+          {
+            "start": [
+              68,
+              60
+            ],
+            "end": [
+              68,
+              74
+            ],
+            "length": 15.0
+          },
+          {
+            "start": [
+              64,
+              83
+            ],
+            "end": [
+              64,
+              87
+            ],
+            "length": 5.0
+          },
+          {
+            "start": [
+              69,
+              97
+            ],
+            "end": [
+              69,
+              103
+            ],
+            "length": 7.0
+          },
+          {
+            "start": [
+              69,
+              105
+            ],
+            "end": [
+              69,
+              113
+            ],
+            "length": 9.0
+          },
+          {
+            "start": [
+              56,
+              127
+            ],
+            "end": [
+              49,
+              127
+            ],
+            "length": 8.0
+          },
+          {
+            "start": [
+              33,
+              128
+            ],
+            "end": [
+              28,
+              128
+            ],
+            "length": 6.0
+          },
+          {
+            "start": [
+              12,
+              98
+            ],
+            "end": [
+              12,
+              95
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              13,
+              92
+            ],
+            "end": [
+              13,
+              87
+            ],
+            "length": 6.0
+          },
+          {
+            "start": [
+              13,
+              85
+            ],
+            "end": [
+              13,
+              76
+            ],
+            "length": 10.0
+          },
+          {
+            "start": [
+              12,
+              57
+            ],
+            "end": [
+              12,
+              54
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              13,
+              50
+            ],
+            "end": [
+              13,
+              46
+            ],
+            "length": 5.0
+          },
+          {
+            "start": [
+              9,
+              32
+            ],
+            "end": [
+              9,
+              28
+            ],
+            "length": 5.0
+          },
+          {
+            "start": [
+              12,
+              13
+            ],
+            "end": [
+              12,
+              10
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              14,
+              7
+            ],
+            "end": [
+              18,
+              7
+            ],
+            "length": 5.0
+          }
+        ]
+      },
+      "optimized_result": "Pass",
+      "shape_source": "inner",
+      "polygon_solidity": 1.0,
+      "shape_passed": true,
+      "thickness_check": {
+        "passed": true,
+        "required_width_pixels": 1.0,
+        "required_run_length_pixels": 3.95,
+        "configured_width_pixels": 1.185,
+        "reference_width_pixels": 1.0,
+        "minimum_observed_width_pixels": 1.0,
+        "thin_segments": [],
+        "reason": ""
+      },
+      "overlay": "transfer/evaluation/overlays/ok/20261211_161232_946575_carrier_000003_position_03_frame_000006905.png.inspection.png",
+      "seed_results": [
+        {
+          "seed": 0,
+          "result": "Pass"
+        },
+        {
+          "seed": 1,
+          "result": "Pass"
+        },
+        {
+          "seed": 2,
+          "result": "Pass"
+        },
+        {
+          "seed": 3,
+          "result": "Pass"
+        },
+        {
+          "seed": 4,
+          "result": "Pass"
+        },
+        {
+          "seed": 42,
+          "result": "Pass"
+        },
+        {
+          "seed": 123,
+          "result": "Pass"
+        },
+        {
+          "seed": 999,
+          "result": "Pass"
+        }
+      ],
+      "stress_results": [
+        {
+          "variant": "darker",
+          "result": "Pass"
+        },
+        {
+          "variant": "brighter",
+          "result": "Pass"
+        },
+        {
+          "variant": "smaller",
+          "result": "Pass"
+        },
+        {
+          "variant": "larger",
+          "result": "Pass"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "image": "transfer/ok/20261211_161232_946575_carrier_000003_position_04_frame_000006905.png",
+      "sha256": "84f55bcaa62e9d9356bc2b90fa990a5768db22115b8654a4da62af5b244db9c4",
+      "ground_truth": "Pass",
+      "baseline": {
+        "id": 12,
+        "label": "ok",
+        "name": "20261211_161232_946575_carrier_000003_position_04_frame_000006905.png",
+        "shape": [
+          130,
+          78
+        ],
+        "result": "NG",
+        "convex": false,
+        "reason": "Sustained thin sealant",
+        "minimum_width": 1.0,
+        "thin_runs": [
+          {
+            "start": [
+              44,
+              5
+            ],
+            "end": [
+              58,
+              5
+            ],
+            "length": 15.0
+          },
+          {
+            "start": [
+              65,
+              10
+            ],
+            "end": [
+              65,
+              13
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              67,
+              21
+            ],
+            "end": [
+              67,
+              31
+            ],
+            "length": 11.0
+          },
+          {
+            "start": [
+              65,
+              44
+            ],
+            "end": [
+              65,
+              50
+            ],
+            "length": 7.0
+          },
+          {
+            "start": [
+              69,
+              56
+            ],
+            "end": [
+              69,
+              60
+            ],
+            "length": 5.0
+          },
+          {
+            "start": [
+              66,
+              81
+            ],
+            "end": [
+              66,
+              87
+            ],
+            "length": 7.0
+          },
+          {
+            "start": [
+              71,
+              105
+            ],
+            "end": [
+              71,
+              109
+            ],
+            "length": 5.0
+          },
+          {
+            "start": [
+              43,
+              126
+            ],
+            "end": [
+              32,
+              126
+            ],
+            "length": 12.0
+          },
+          {
+            "start": [
+              15,
+              94
+            ],
+            "end": [
+              15,
+              91
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              16,
+              86
+            ],
+            "end": [
+              16,
+              82
+            ],
+            "length": 5.0
+          },
+          {
+            "start": [
+              14,
+              56
+            ],
+            "end": [
+              14,
+              53
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              14,
+              7
+            ],
+            "end": [
+              18,
+              6
+            ],
+            "length": 5.414213562373095
+          }
+        ]
+      },
+      "optimized_result": "Pass",
+      "shape_source": "inner",
+      "polygon_solidity": 1.0,
+      "shape_passed": true,
+      "thickness_check": {
+        "passed": true,
+        "required_width_pixels": 1.0,
+        "required_run_length_pixels": 3.9000000000000004,
+        "configured_width_pixels": 1.17,
+        "reference_width_pixels": 1.4142135381698608,
+        "minimum_observed_width_pixels": 1.0,
+        "thin_segments": [],
+        "reason": ""
+      },
+      "overlay": "transfer/evaluation/overlays/ok/20261211_161232_946575_carrier_000003_position_04_frame_000006905.png.inspection.png",
+      "seed_results": [
+        {
+          "seed": 0,
+          "result": "Pass"
+        },
+        {
+          "seed": 1,
+          "result": "Pass"
+        },
+        {
+          "seed": 2,
+          "result": "Pass"
+        },
+        {
+          "seed": 3,
+          "result": "Pass"
+        },
+        {
+          "seed": 4,
+          "result": "Pass"
+        },
+        {
+          "seed": 42,
+          "result": "Pass"
+        },
+        {
+          "seed": 123,
+          "result": "Pass"
+        },
+        {
+          "seed": 999,
+          "result": "Pass"
+        }
+      ],
+      "stress_results": [
+        {
+          "variant": "darker",
+          "result": "Pass"
+        },
+        {
+          "variant": "brighter",
+          "result": "Pass"
+        },
+        {
+          "variant": "smaller",
+          "result": "Pass"
+        },
+        {
+          "variant": "larger",
+          "result": "Pass"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "image": "transfer/ok/20261211_161232_946575_carrier_000004_position_01_frame_000009017.png",
+      "sha256": "5366d5e3ed55acef96557e8fe98f88284eb3ff19f65ea7736faee9e22c87e265",
+      "ground_truth": "Pass",
+      "baseline": {
+        "id": 13,
+        "label": "ok",
+        "name": "20261211_161232_946575_carrier_000004_position_01_frame_000009017.png",
+        "shape": [
+          128,
+          76
+        ],
+        "result": "NG",
+        "convex": true,
+        "reason": "Sustained thin sealant",
+        "minimum_width": 1.0,
+        "thin_runs": [
+          {
+            "start": [
+              15,
+              6
+            ],
+            "end": [
+              42,
+              6
+            ],
+            "length": 28.0
+          },
+          {
+            "start": [
+              64,
+              12
+            ],
+            "end": [
+              64,
+              15
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              65,
+              17
+            ],
+            "end": [
+              65,
+              20
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              63,
+              40
+            ],
+            "end": [
+              63,
+              47
+            ],
+            "length": 8.0
+          },
+          {
+            "start": [
+              67,
+              55
+            ],
+            "end": [
+              67,
+              62
+            ],
+            "length": 8.0
+          },
+          {
+            "start": [
+              64,
+              78
+            ],
+            "end": [
+              64,
+              87
+            ],
+            "length": 10.0
+          },
+          {
+            "start": [
+              68,
+              93
+            ],
+            "end": [
+              68,
+              96
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              55,
+              122
+            ],
+            "end": [
+              44,
+              122
+            ],
+            "length": 12.0
+          },
+          {
+            "start": [
+              30,
+              123
+            ],
+            "end": [
+              16,
+              123
+            ],
+            "length": 15.0
+          },
+          {
+            "start": [
+              11,
+              104
+            ],
+            "end": [
+              11,
+              100
+            ],
+            "length": 5.0
+          },
+          {
+            "start": [
+              14,
+              85
+            ],
+            "end": [
+              14,
+              77
+            ],
+            "length": 9.0
+          }
+        ]
+      },
+      "optimized_result": "Pass",
+      "shape_source": "inner",
+      "polygon_solidity": 1.0,
+      "shape_passed": true,
+      "thickness_check": {
+        "passed": true,
+        "required_width_pixels": 1.0,
+        "required_run_length_pixels": 3.8000000000000003,
+        "configured_width_pixels": 1.14,
+        "reference_width_pixels": 1.4142135381698608,
+        "minimum_observed_width_pixels": 1.0,
+        "thin_segments": [],
+        "reason": ""
+      },
+      "overlay": "transfer/evaluation/overlays/ok/20261211_161232_946575_carrier_000004_position_01_frame_000009017.png.inspection.png",
+      "seed_results": [
+        {
+          "seed": 0,
+          "result": "Pass"
+        },
+        {
+          "seed": 1,
+          "result": "Pass"
+        },
+        {
+          "seed": 2,
+          "result": "Pass"
+        },
+        {
+          "seed": 3,
+          "result": "Pass"
+        },
+        {
+          "seed": 4,
+          "result": "Pass"
+        },
+        {
+          "seed": 42,
+          "result": "Pass"
+        },
+        {
+          "seed": 123,
+          "result": "Pass"
+        },
+        {
+          "seed": 999,
+          "result": "Pass"
+        }
+      ],
+      "stress_results": [
+        {
+          "variant": "darker",
+          "result": "Pass"
+        },
+        {
+          "variant": "brighter",
+          "result": "Pass"
+        },
+        {
+          "variant": "smaller",
+          "result": "Pass"
+        },
+        {
+          "variant": "larger",
+          "result": "Pass"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "image": "transfer/ok/20261211_161232_946575_carrier_000004_position_02_frame_000009013.png",
+      "sha256": "15afc0108a5cb0bd650094583889e044544fd69da0f0b8b3f4fcd140ba834f83",
+      "ground_truth": "Pass",
+      "baseline": {
+        "id": 14,
+        "label": "ok",
+        "name": "20261211_161232_946575_carrier_000004_position_02_frame_000009013.png",
+        "shape": [
+          125,
+          74
+        ],
+        "result": "NG",
+        "convex": true,
+        "reason": "Sustained thin sealant",
+        "minimum_width": 1.0,
+        "thin_runs": [
+          {
+            "start": [
+              31,
+              4
+            ],
+            "end": [
+              51,
+              4
+            ],
+            "length": 21.0
+          },
+          {
+            "start": [
+              59,
+              39
+            ],
+            "end": [
+              59,
+              43
+            ],
+            "length": 5.0
+          },
+          {
+            "start": [
+              60,
+              78
+            ],
+            "end": [
+              60,
+              82
+            ],
+            "length": 5.0
+          },
+          {
+            "start": [
+              65,
+              93
+            ],
+            "end": [
+              65,
+              98
+            ],
+            "length": 6.0
+          },
+          {
+            "start": [
+              65,
+              101
+            ],
+            "end": [
+              65,
+              108
+            ],
+            "length": 8.0
+          },
+          {
+            "start": [
+              52,
+              121
+            ],
+            "end": [
+              30,
+              121
+            ],
+            "length": 23.0
+          },
+          {
+            "start": [
+              8,
+              104
+            ],
+            "end": [
+              8,
+              101
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              9,
+              93
+            ],
+            "end": [
+              9,
+              90
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              10,
+              86
+            ],
+            "end": [
+              10,
+              71
+            ],
+            "length": 16.0
+          },
+          {
+            "start": [
+              9,
+              50
+            ],
+            "end": [
+              9,
+              47
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              5,
+              26
+            ],
+            "end": [
+              5,
+              21
+            ],
+            "length": 6.0
+          }
+        ]
+      },
+      "optimized_result": "Pass",
+      "shape_source": "inner",
+      "polygon_solidity": 1.0,
+      "shape_passed": true,
+      "thickness_check": {
+        "passed": true,
+        "required_width_pixels": 1.0,
+        "required_run_length_pixels": 3.7,
+        "configured_width_pixels": 1.1099999999999999,
+        "reference_width_pixels": 1.4142135381698608,
+        "minimum_observed_width_pixels": 1.0,
+        "thin_segments": [],
+        "reason": ""
+      },
+      "overlay": "transfer/evaluation/overlays/ok/20261211_161232_946575_carrier_000004_position_02_frame_000009013.png.inspection.png",
+      "seed_results": [
+        {
+          "seed": 0,
+          "result": "Pass"
+        },
+        {
+          "seed": 1,
+          "result": "Pass"
+        },
+        {
+          "seed": 2,
+          "result": "Pass"
+        },
+        {
+          "seed": 3,
+          "result": "Pass"
+        },
+        {
+          "seed": 4,
+          "result": "Pass"
+        },
+        {
+          "seed": 42,
+          "result": "Pass"
+        },
+        {
+          "seed": 123,
+          "result": "Pass"
+        },
+        {
+          "seed": 999,
+          "result": "Pass"
+        }
+      ],
+      "stress_results": [
+        {
+          "variant": "darker",
+          "result": "Pass"
+        },
+        {
+          "variant": "brighter",
+          "result": "Pass"
+        },
+        {
+          "variant": "smaller",
+          "result": "Pass"
+        },
+        {
+          "variant": "larger",
+          "result": "Pass"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "image": "transfer/ok/20261211_161232_946575_carrier_000004_position_03_frame_000009016.png",
+      "sha256": "e3d38f8e0f3f004db8e62c8addc8e7e4e20c22fea534ae3e99e9f7b40ef50c12",
+      "ground_truth": "Pass",
+      "baseline": {
+        "id": 15,
+        "label": "ok",
+        "name": "20261211_161232_946575_carrier_000004_position_03_frame_000009016.png",
+        "shape": [
+          133,
+          75
+        ],
+        "result": "NG",
+        "convex": true,
+        "reason": "Sustained thin sealant",
+        "minimum_width": 1.0,
+        "thin_runs": [
+          {
+            "start": [
+              46,
+              5
+            ],
+            "end": [
+              55,
+              5
+            ],
+            "length": 10.0
+          },
+          {
+            "start": [
+              62,
+              9
+            ],
+            "end": [
+              62,
+              13
+            ],
+            "length": 5.0
+          },
+          {
+            "start": [
+              64,
+              21
+            ],
+            "end": [
+              64,
+              35
+            ],
+            "length": 15.0
+          },
+          {
+            "start": [
+              62,
+              48
+            ],
+            "end": [
+              62,
+              51
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              66,
+              62
+            ],
+            "end": [
+              66,
+              73
+            ],
+            "length": 12.0
+          },
+          {
+            "start": [
+              62,
+              82
+            ],
+            "end": [
+              62,
+              88
+            ],
+            "length": 7.0
+          },
+          {
+            "start": [
+              67,
+              98
+            ],
+            "end": [
+              67,
+              102
+            ],
+            "length": 5.0
+          },
+          {
+            "start": [
+              67,
+              105
+            ],
+            "end": [
+              67,
+              112
+            ],
+            "length": 8.0
+          },
+          {
+            "start": [
+              43,
+              127
+            ],
+            "end": [
+              33,
+              127
+            ],
+            "length": 11.0
+          },
+          {
+            "start": [
+              20,
+              128
+            ],
+            "end": [
+              14,
+              128
+            ],
+            "length": 7.0
+          },
+          {
+            "start": [
+              11,
+              91
+            ],
+            "end": [
+              11,
+              88
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              11,
+              79
+            ],
+            "end": [
+              11,
+              75
+            ],
+            "length": 5.0
+          },
+          {
+            "start": [
+              10,
+              57
+            ],
+            "end": [
+              10,
+              54
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              11,
+              50
+            ],
+            "end": [
+              11,
+              45
+            ],
+            "length": 6.0
+          },
+          {
+            "start": [
+              7,
+              31
+            ],
+            "end": [
+              7,
+              23
+            ],
+            "length": 9.0
+          },
+          {
+            "start": [
+              15,
+              6
+            ],
+            "end": [
+              30,
+              6
+            ],
+            "length": 16.0
+          }
+        ]
+      },
+      "optimized_result": "Pass",
+      "shape_source": "inner",
+      "polygon_solidity": 1.0,
+      "shape_passed": true,
+      "thickness_check": {
+        "passed": true,
+        "required_width_pixels": 1.0,
+        "required_run_length_pixels": 3.75,
+        "configured_width_pixels": 1.125,
+        "reference_width_pixels": 1.4142135381698608,
+        "minimum_observed_width_pixels": 1.0,
+        "thin_segments": [],
+        "reason": ""
+      },
+      "overlay": "transfer/evaluation/overlays/ok/20261211_161232_946575_carrier_000004_position_03_frame_000009016.png.inspection.png",
+      "seed_results": [
+        {
+          "seed": 0,
+          "result": "Pass"
+        },
+        {
+          "seed": 1,
+          "result": "Pass"
+        },
+        {
+          "seed": 2,
+          "result": "Pass"
+        },
+        {
+          "seed": 3,
+          "result": "Pass"
+        },
+        {
+          "seed": 4,
+          "result": "Pass"
+        },
+        {
+          "seed": 42,
+          "result": "Pass"
+        },
+        {
+          "seed": 123,
+          "result": "Pass"
+        },
+        {
+          "seed": 999,
+          "result": "Pass"
+        }
+      ],
+      "stress_results": [
+        {
+          "variant": "darker",
+          "result": "Pass"
+        },
+        {
+          "variant": "brighter",
+          "result": "Pass"
+        },
+        {
+          "variant": "smaller",
+          "result": "Pass"
+        },
+        {
+          "variant": "larger",
+          "result": "Pass"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "image": "transfer/ok/20261211_161232_946575_carrier_000004_position_04_frame_000009012.png",
+      "sha256": "88ea53f6195a0d306e7ceff2817cd450634fe9b92373cf6896002fc432229c09",
+      "ground_truth": "Pass",
+      "baseline": {
+        "id": 16,
+        "label": "ok",
+        "name": "20261211_161232_946575_carrier_000004_position_04_frame_000009012.png",
+        "shape": [
+          131,
+          78
+        ],
+        "result": "NG",
+        "convex": true,
+        "reason": "Sustained thin sealant",
+        "minimum_width": 1.0,
+        "thin_runs": [
+          {
+            "start": [
+              32,
+              6
+            ],
+            "end": [
+              48,
+              6
+            ],
+            "length": 17.0
+          },
+          {
+            "start": [
+              65,
+              10
+            ],
+            "end": [
+              65,
+              13
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              67,
+              21
+            ],
+            "end": [
+              67,
+              30
+            ],
+            "length": 10.0
+          },
+          {
+            "start": [
+              65,
+              43
+            ],
+            "end": [
+              65,
+              48
+            ],
+            "length": 6.0
+          },
+          {
+            "start": [
+              71,
+              97
+            ],
+            "end": [
+              71,
+              100
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              16,
+              88
+            ],
+            "end": [
+              16,
+              82
+            ],
+            "length": 7.0
+          },
+          {
+            "start": [
+              12,
+              68
+            ],
+            "end": [
+              12,
+              65
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              14,
+              58
+            ],
+            "end": [
+              14,
+              55
+            ],
+            "length": 4.0
+          },
+          {
+            "start": [
+              15,
+              50
+            ],
+            "end": [
+              15,
+              47
+            ],
+            "length": 4.0
+          }
+        ]
+      },
+      "optimized_result": "Pass",
+      "shape_source": "inner",
+      "polygon_solidity": 1.0,
+      "shape_passed": true,
+      "thickness_check": {
+        "passed": true,
+        "required_width_pixels": 1.0,
+        "required_run_length_pixels": 3.9000000000000004,
+        "configured_width_pixels": 1.17,
+        "reference_width_pixels": 2.0,
+        "minimum_observed_width_pixels": 1.0,
+        "thin_segments": [],
+        "reason": ""
+      },
+      "overlay": "transfer/evaluation/overlays/ok/20261211_161232_946575_carrier_000004_position_04_frame_000009012.png.inspection.png",
+      "seed_results": [
+        {
+          "seed": 0,
+          "result": "Pass"
+        },
+        {
+          "seed": 1,
+          "result": "Pass"
+        },
+        {
+          "seed": 2,
+          "result": "Pass"
+        },
+        {
+          "seed": 3,
+          "result": "Pass"
+        },
+        {
+          "seed": 4,
+          "result": "Pass"
+        },
+        {
+          "seed": 42,
+          "result": "Pass"
+        },
+        {
+          "seed": 123,
+          "result": "Pass"
+        },
+        {
+          "seed": 999,
+          "result": "Pass"
+        }
+      ],
+      "stress_results": [
+        {
+          "variant": "darker",
+          "result": "Pass"
+        },
+        {
+          "variant": "brighter",
+          "result": "Pass"
+        },
+        {
+          "variant": "smaller",
+          "result": "Pass"
+        },
+        {
+          "variant": "larger",
+          "result": "Pass"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "image": "transfer/ng/20261211_105516_895876_carrier_000002_position_04_frame_000000528.png",
+      "sha256": "bd59f170f77fc303c1199a4a3768b8732a3818fcf75562af08717ad2abb2395f",
+      "ground_truth": "NG",
+      "baseline": {
+        "id": 17,
+        "label": "ng",
+        "name": "20261211_105516_895876_carrier_000002_position_04_frame_000000528.png",
+        "shape": [
+          188,
+          113
+        ],
+        "result": "NG",
+        "convex": true,
+        "reason": "Sustained thin sealant",
+        "minimum_width": 1.0,
+        "thin_runs": [
+          {
+            "start": [
+              24,
+              136
+            ],
+            "end": [
+              24,
+              129
+            ],
+            "length": 8.82842712474619
+          }
+        ]
+      },
+      "optimized_result": "NG",
+      "shape_source": "inner",
+      "polygon_solidity": 1.0,
+      "shape_passed": true,
+      "thickness_check": {
+        "passed": false,
+        "required_width_pixels": 1.5,
+        "required_run_length_pixels": 5.65,
+        "configured_width_pixels": 1.6949999999999998,
+        "reference_width_pixels": 3.0,
+        "minimum_observed_width_pixels": 1.0,
+        "thin_segments": [
+          [
+            [
+              24,
+              136
+            ],
+            [
+              24,
+              135
+            ],
+            [
+              24,
+              134
+            ],
+            [
+              23,
+              133
+            ],
+            [
+              23,
+              132
+            ],
+            [
+              23,
+              131
+            ],
+            [
+              24,
+              130
+            ],
+            [
+              24,
+              129
+            ]
+          ]
+        ],
+        "reason": "Sustained thin sealant"
+      },
+      "overlay": "transfer/evaluation/overlays/ng/20261211_105516_895876_carrier_000002_position_04_frame_000000528.png.inspection.png",
+      "seed_results": [
+        {
+          "seed": 0,
+          "result": "NG"
+        },
+        {
+          "seed": 1,
+          "result": "NG"
+        },
+        {
+          "seed": 2,
+          "result": "NG"
+        },
+        {
+          "seed": 3,
+          "result": "NG"
+        },
+        {
+          "seed": 4,
+          "result": "NG"
+        },
+        {
+          "seed": 42,
+          "result": "NG"
+        },
+        {
+          "seed": 123,
+          "result": "NG"
+        },
+        {
+          "seed": 999,
+          "result": "NG"
+        }
+      ],
+      "stress_results": [
+        {
+          "variant": "darker",
+          "result": "NG"
+        },
+        {
+          "variant": "brighter",
+          "result": "NG"
+        },
+        {
+          "variant": "smaller",
+          "result": "NG"
+        },
+        {
+          "variant": "larger",
+          "result": "NG"
+        }
+      ]
+    }
+  ]
+}

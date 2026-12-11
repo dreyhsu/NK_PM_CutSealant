@@ -66,8 +66,10 @@ class ConfigManager:
             'kmeans_rounds': '10',
             'sealant_thickness_enabled': 'true',
             'sealant_min_width_ratio': '0.015',
+            'sealant_relative_width_ratio': '0.5',
+            'sealant_min_polygon_solidity': '0.98',
             'sealant_thin_run_ratio': '0.05',
-            'screw_removal_enabled': 'true',
+            'screw_removal_enabled': 'false',
             'screw_min_radius_ratio': '0.025',
             'screw_max_radius_ratio': '0.10',
             'screw_corner_width_ratio': '0.23',
@@ -217,6 +219,16 @@ class ConfigManager:
             if not math.isfinite(value) or not 0 < value < .5:
                 raise ValueError(f'DETECTION_SETTINGS {key} must be between 0 and 0.5')
             options[key] = value
+        relative_width = self.config.getfloat(
+            'DETECTION_SETTINGS', 'sealant_relative_width_ratio', fallback=.5)
+        if not math.isfinite(relative_width) or not 0 <= relative_width <= 1:
+            raise ValueError('DETECTION_SETTINGS sealant_relative_width_ratio must be between 0 and 1')
+        options['sealant_relative_width_ratio'] = relative_width
+        solidity = self.config.getfloat(
+            'DETECTION_SETTINGS', 'sealant_min_polygon_solidity', fallback=.98)
+        if not math.isfinite(solidity) or not 0 < solidity <= 1:
+            raise ValueError('DETECTION_SETTINGS sealant_min_polygon_solidity must be between 0 and 1')
+        options['sealant_min_polygon_solidity'] = solidity
         for key, default in (('screw_min_radius_ratio', .025),
                              ('screw_max_radius_ratio', .10),
                              ('screw_corner_width_ratio', .23),

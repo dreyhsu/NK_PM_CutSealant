@@ -47,7 +47,7 @@ def contour_overlay(image, analysis, stage='After screw removal'):
     if analysis.contour is not None:
         cv2.drawContours(overlay, [analysis.contour], -1, (255, 255, 0), 1)
     if analysis.approximation is not None:
-        polygon_color = ((0, 210, 0) if cv2.isContourConvex(analysis.approximation)
+        polygon_color = ((0, 210, 0) if analysis.shape_passed
                          else (0, 0, 255))
         cv2.drawContours(overlay, [analysis.approximation], -1, polygon_color, 1)
     if analysis.thickness is not None:
@@ -66,7 +66,7 @@ def contour_overlay(image, analysis, stage='After screw removal'):
                     cv2.FONT_HERSHEY_SIMPLEX, .4, (230, 230, 230), 1, cv2.LINE_AA)
     cv2.putText(overlay, f'{stage} | Result: {analysis.result}', (8, h + 42),
                 cv2.FONT_HERSHEY_SIMPLEX, .5, color, 1, cv2.LINE_AA)
-    cv2.putText(overlay, 'Cyan: contour | Green/red: polygon convexity', (8, h + 70),
+    cv2.putText(overlay, 'Cyan: outer contour | Green/red: shape check', (8, h + 70),
                 cv2.FONT_HERSHEY_SIMPLEX, .5, (230, 230, 230), 1, cv2.LINE_AA)
     cv2.putText(overlay, f'Yellow: excluded screw disks ({len(analysis.screw_circles)})',
                 (8, h + 98), cv2.FONT_HERSHEY_SIMPLEX, .5, (0, 255, 255), 1, cv2.LINE_AA)
@@ -90,6 +90,8 @@ def thickness_report(analysis):
         'passed': check.passed,
         'required_width_pixels': check.required_width,
         'required_run_length_pixels': check.required_run_length,
+        'configured_width_pixels': check.configured_width,
+        'reference_width_pixels': check.reference_width,
         'minimum_observed_width_pixels': check.minimum_width,
         'thin_segments': [segment.tolist() for segment in check.thin_segments],
         'reason': check.reason,
@@ -122,6 +124,9 @@ def inspect_image(path, inspector, seed):
         'removed_screw_circles': analysis.screw_circles,
         'rng_seed': seed,
         'thickness_check': thickness_report(analysis),
+        'shape_source': analysis.shape_source,
+        'polygon_solidity': analysis.polygon_solidity,
+        'shape_passed': analysis.shape_passed,
         'cluster_centers': (analysis.centers.flatten().tolist()
                             if analysis.centers is not None else []),
         'contour_area': (cv2.contourArea(analysis.contour)
@@ -132,6 +137,9 @@ def inspect_image(path, inspector, seed):
         'before_screw_removal': {
             'result': before.result,
             'thickness_check': thickness_report(before),
+            'shape_source': before.shape_source,
+            'polygon_solidity': before.polygon_solidity,
+            'shape_passed': before.shape_passed,
             'contour_area': (cv2.contourArea(before.contour)
                              if before.contour is not None else None),
             'judged_polygon': (before.approximation.reshape(-1, 2).tolist()

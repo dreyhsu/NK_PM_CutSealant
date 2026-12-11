@@ -47,7 +47,7 @@ Each carrier cycle remembers up to four case positions relative to the selected 
 
 The 10/5 streaks count distinct processed inference results, not display refreshes or a fixed duration. Each case has its own counter; passing cases at different times is allowed, and the carrier passes once every discovered case passes. The four-step panel shows base, new carrier, inspection, and base return, plus each case's progress. Review and application controls share one keyboard handler, including when inference is idle. Legacy models without `base` retain the lower-half stop/stability check, movement resets, absence tolerance, and minimum result-hold time.
 
-YOLO supplies carrier and sealant locations; it does not classify sealant quality. Each original-resolution crop is converted to HLS and its lightness values are grouped into three clusters. With screw removal enabled, small bright screw disks near the four crop corners are excluded from the brightest-cluster mask before tracing contours. The largest remaining contour is simplified at the existing 2% perimeter tolerance and tested with `cv2.isContourConvex()`. A separate thickness check measures the original mask along the enclosed inner edge and rejects sustained narrow connections, including a one-pixel bridge across a visible break. Pass requires both checks. A usable crop without a contour is NG; invalid crops and calculation errors are Unavailable and reset the streak. Width is measured in image pixels, without physical camera calibration. YOLO inference sizing is unchanged.
+YOLO supplies carrier and sealant locations; it does not classify sealant quality. Each original-resolution crop is converted to HLS and its lightness values are grouped into three clusters. Optional screw removal excludes small bright corner disks. The largest sealant contour must enclose a substantial case interior. Its inner boundary supplies the shape check, avoiding false failures from external screw branches. The polygon uses the existing 2% perimeter simplification; a convex polygon passes, and shallow concavity is tolerated when its area is at least 98% of its convex hull. A separate thickness check measures the original mask along the inner edge and rejects sustained local thinning, including a one-pixel bridge across a visible break. The effective width threshold adapts to the median width of this same loop. Pass requires both checks. A usable crop without a contour is NG; invalid crops and calculation errors are Unavailable and reset the streak. Width is measured in image pixels, without physical camera calibration. YOLO inference sizing is unchanged.
 
 Before inspection starts, the carrier center must be inside the `[CAMERA_HEALTH]` ROI. By default this is the central 50% of the frame (`x=0.25`, `y=0.25`, `width=0.50`, `height=0.50`). An outside center latches `CAMERA_ERROR`, requests steady yellow, and shows a blinking red warning. Correct alignment and press **C**; another base -> carrier transition and ROI check are required (legacy models require fresh stability). **X does not clear this error.** This check infers possible misalignment; it does not measure camera angle.
 
@@ -121,7 +121,7 @@ The only `.exe` in the original delivery is a camera installer; it is not a comp
 | `cutsealant/config.py` | Reads the existing INI file and default values. |
 | `cutsealant/camera.py` | Opens the source, captures frames and attempts camera reconnection. |
 | `cutsealant/detector.py` | Lazily loads YOLO, predicts object boxes/classes/confidence and runs the inference worker. |
-| `cutsealant/inspection.py` | Evaluates crops using lightness clustering and contour convexity. |
+| `cutsealant/inspection.py` | Evaluates crops using lightness clustering, inner-boundary shape and local thickness. |
 | `inspect_case_images.py` | Rejudges saved case images without YOLO or hardware; saves contour overlays and JSON beside the originals. |
 | `cutsealant/workflow.py` | Owns carrier state and controls inspection triggers and result hold. |
 | `cutsealant/tower.py` | Schedules serialized PATLITE processes, timeouts, LED recovery and independent buzzer outcomes. |
@@ -204,8 +204,10 @@ reopening review and manual confirmation do not save duplicate crops.
 
 ### Excluding corner screw circles
 
-The supplied and newly generated INIs enable this step for both live inspection
-and offline image inspection:
+The supplied and newly generated INIs disable screw removal. Some labeled OK
+images lose part of the sealant loop when a fitted screw disk overlaps it. The
+inner-boundary shape check already ignores external screw branches. Enable this
+optional step only after validating its masks on the deployed case layout:
 
 ```ini
 [DETECTION_SETTINGS]
@@ -216,8 +218,8 @@ screw_corner_width_ratio = 0.23
 screw_corner_height_ratio = 0.17
 ```
 
-Set `screw_removal_enabled = false` to compare with the previous algorithm.
-Older INIs without this key retain the previous behavior. Restart `main.py` after
+Set `screw_removal_enabled = false` to retain corner disks in the mask.
+Older INIs without this key also leave removal disabled. Restart `main.py` after
 editing settings; the offline script reads them on each run.
 
 This detector assumes four mounting screws near the crop corners. It looks for
@@ -230,7 +232,7 @@ extra padding or filling gaps in the case edge. Interior bright circles remain.
 Crops smaller than 24 pixels on their shorter side skip this step.
 
 Saved original crops are preserved. This removes a source of contour distortion;
-the final judgment uses convexity and thickness. Cases with a different screw layout or
+the final judgment uses inner-boundary shape and thickness. Cases with a different screw layout or
 screws overlapping the sealant edge need separate validation, including real
 defective samples.
 
@@ -243,15 +245,38 @@ options. The supplied configurations make the defaults explicit:
 [DETECTION_SETTINGS]
 sealant_thickness_enabled = true
 sealant_min_width_ratio = 0.015
+sealant_relative_width_ratio = 0.5
 sealant_thin_run_ratio = 0.05
+sealant_min_polygon_solidity = 0.98
 ```
 
-Both ratios use the crop's shorter side. A segment is NG when its width stays
-below the minimum for at least the configured run length. Short isolated thin
-spots are tolerated. Width and run thresholds have a one-pixel lower bound.
-For the 113 x 188 transfer sample, the thresholds are 1.695 pixels wide and
-5.65 pixels long. Its lower-left edge has a one-pixel connection over about nine
-pixels, so it is NG even though the simplified polygon is convex.
+`sealant_min_width_ratio` and `sealant_thin_run_ratio` use the crop's shorter
+side. The effective minimum width is:
+
+```text
+max(1 pixel, min(short_side * sealant_min_width_ratio,
+                 median_measured_width * sealant_relative_width_ratio))
+```
+
+The median measures the majority of this same sealant loop. This cap lets
+uniformly narrow healthy sealant pass at small resolutions; it still rejects a
+local break in a normally thicker loop. A segment is NG when it remains below
+the effective width for at least `max(1, short_side * sealant_thin_run_ratio)`
+pixels along the edge. Short isolated thin spots are tolerated. For the
+113 x 188 NG sample, the effective width is 1.5 pixels and the run threshold is
+5.65 pixels. Its lower-left edge has a one-pixel connection over about nine
+pixels, so it remains NG. The 16 supplied OK samples all pass.
+
+Higher `sealant_min_width_ratio` or `sealant_relative_width_ratio` makes local
+thickness checking stricter; a lower `sealant_thin_run_ratio` catches shorter
+defects. Set `sealant_relative_width_ratio = 0` to disable adaptation and enforce
+the configured absolute width instead. Adaptive mode detects local thinning;
+it does not reject a uniformly narrow loop solely for being uniformly narrow.
+
+`sealant_min_polygon_solidity` is polygon area divided by convex hull area.
+The default 0.98 tolerates up to 2% shallow missing area, preventing rasterization
+from making an intact edge fail because of a single concave vertex. Raise it
+toward 1 for stricter shape checking. Deep notches and open loops still fail.
 
 The algorithm measures Euclidean distance from the sealant's inner-boundary
 pixels to the exterior of its unsimplified outer contour. It requires an
@@ -260,13 +285,17 @@ screw holes from standing in for the case interior. An open loop or missing
 interior is NG. Measurement uses a separate filled reference contour; the
 segmentation mask is never closed, filled or smoothed to repair defects.
 
-The offline JSON records thresholds, minimum observed width and failing segment
-coordinates under `thickness_check`; overlays mark those segments in red. A
-green polygon indicates convexity and can accompany an overall NG thickness
-result. Set
+The offline JSON records configured/effective thresholds, median reference
+width, minimum observed width and failing segment coordinates under
+`thickness_check`; overlays mark those segments in red. `shape_source`,
+`polygon_solidity` and `shape_passed` describe the shape check. A green polygon
+indicates an acceptable shape and can accompany an overall NG thickness result. Set
 `sealant_thickness_enabled = false` only to compare with the previous convexity
-judgment. Restart `main.py` after changing settings. These initial pixel ratios
-need validation against representative production OK/NG images; they do not
+judgment of the outer contour. Restart `main.py` after changing settings. These
+settings match the supplied 16 OK and one NG crops across eight random seeds,
+and four exposure/resize variants at seed 42. These are calibration checks on
+four OK carrier captures and one defect, not independent production accuracy.
+Further representative OK/NG validation is required; these ratios do not
 specify a physical sealant thickness in millimeters.
 
 ### Rejudging saved crops
@@ -313,8 +342,8 @@ could not be analyzed or written; 2 indicates invalid arguments/configuration.
 Offline runs reset OpenCV's random seed to 42 for each image for repeatable
 comparisons (`--seed` changes it). Live K-means uses random initial centers without
 this reset, so ambiguous images can differ from their original automatic result.
-The algorithm evaluates contour convexity; it does not directly measure sealant
-gaps or continuity.
+Shape and local thickness checks depend on the brightest-cluster mask;
+reflections, blur and segmentation errors can still obscure real defects.
 
 ## Tests
 

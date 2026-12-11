@@ -6,11 +6,15 @@ import numpy as np
 import pytest
 
 from cutsealant.config import ConfigManager
-from inspect_case_images import inspect_image
+from inspect_case_images import image_paths, inspect_image
 
 
-TRANSFER_IMAGE = (Path(__file__).resolve().parents[1] / 'transfer' /
+TRANSFER_ROOT = Path(__file__).resolve().parents[1] / 'transfer'
+TRANSFER_IMAGE = (TRANSFER_ROOT / 'ng' /
                   '20261211_105516_895876_carrier_000002_position_04_frame_000000528.png')
+GROUND_TRUTH = [pytest.param(path, expected, id=label + '_' + path.stem.split('_carrier_')[1])
+                for label, expected in [('ok', 'Pass'), ('ng', 'NG')]
+                for path in image_paths([TRANSFER_ROOT / label])]
 
 
 def sealant_mask(narrow_length=0, scale=1, gap=False):
@@ -102,7 +106,11 @@ def test_offline_report_marks_the_actual_thin_segment(processor, tmp_path):
     report = inspect_image(path, processor.inspection, 42)
     assert report['result'] == report['before_screw_removal']['result'] == 'NG'
     assert report['thickness_check']['reason'] == 'Sustained thin sealant'
-    assert report['thickness_check']['required_width_pixels'] == pytest.approx(113 * .015)
+    check = report['thickness_check']
+    assert check['configured_width_pixels'] == pytest.approx(113 * .015)
+    assert check['required_width_pixels'] == pytest.approx(min(
+        113 * .015, check['reference_width_pixels'] * .5))
+    assert report['shape_source'] == 'inner'
     overlay = cv2.imread(report['overlay'])
     assert overlay[132, 23].tolist() == [0, 0, 255]
     x, y = report['judged_polygon'][0]
@@ -130,6 +138,7 @@ def test_intact_slanted_and_crop_edge_loops_pass(processor, touches_border):
 
 
 def test_entire_loop_below_minimum_width_is_ng(processor):
+    processor.detection_config['sealant_relative_width_ratio'] = 0  # Strict absolute-width mode.
     mask = np.zeros((200, 120), np.uint8)
     cv2.rectangle(mask, (20, 20), (99, 179), 255, 1)
     analysis = processor.inspection.analyze_mask(mask, None)
@@ -140,12 +149,15 @@ def test_entire_loop_below_minimum_width_is_ng(processor):
 def test_config_defaults_old_ini_and_disabling_check(processor, tmp_path):
     config = ConfigManager(tmp_path / 'config.ini')
     assert config.get_detection_config()['sealant_thickness_enabled'] is True
-    for key in ('sealant_thickness_enabled', 'sealant_min_width_ratio', 'sealant_thin_run_ratio'):
+    for key in ('sealant_thickness_enabled', 'sealant_min_width_ratio', 'sealant_thin_run_ratio',
+                'sealant_relative_width_ratio', 'sealant_min_polygon_solidity'):
         del config.config['DETECTION_SETTINGS'][key]
     options = config.get_detection_config()
     assert options['sealant_thickness_enabled'] is True
     assert options['sealant_min_width_ratio'] == .015
     assert options['sealant_thin_run_ratio'] == .05
+    assert options['sealant_relative_width_ratio'] == .5
+    assert options['sealant_min_polygon_solidity'] == .98
     processor.detection_config['sealant_thickness_enabled'] = False
     analysis = processor.inspection.analyze_mask(sealant_mask(16), None)
     assert analysis.result == 'Pass' and analysis.thickness is None
@@ -157,4 +169,72 @@ def test_invalid_thickness_settings_are_rejected(tmp_path, key, value):
     config = ConfigManager(tmp_path / 'config.ini')
     config.config['DETECTION_SETTINGS'][key] = value
     with pytest.raises(ValueError, match=key):
+        config.get_detection_config()
+
+
+@pytest.mark.parametrize('seed', [0, 1, 2, 3, 4, 42, 123, 999])
+@pytest.mark.parametrize('path,expected', GROUND_TRUTH)
+def test_ground_truth_crops_match_labels(processor, path, expected, seed):
+    processor.detection_config['screw_removal_enabled'] = False
+    image = cv2.imread(str(path))
+    assert image is not None
+    cv2.setRNGSeed(seed)
+    analysis = processor.inspection.analyze_crop(image)
+    assert analysis.result == expected, (path.name, seed, analysis.thickness)
+    assert analysis.shape_source == 'inner'
+    assert analysis.thickness.passed is (expected == 'Pass')
+
+
+@pytest.mark.parametrize('variant', ['darker', 'brighter', 'smaller', 'larger'])
+@pytest.mark.parametrize('path,expected', GROUND_TRUTH)
+def test_ground_truth_under_exposure_and_resize_changes(processor, path, expected, variant):
+    image = cv2.imread(str(path))
+    if variant in ('darker', 'brighter'):
+        gain = .8 if variant == 'darker' else 1.2
+        image = np.clip(image.astype(float) * gain, 0, 255).astype(np.uint8)
+    else:
+        scale = .8 if variant == 'smaller' else 1.2
+        interpolation = cv2.INTER_AREA if scale < 1 else cv2.INTER_LINEAR
+        image = cv2.resize(image, None, fx=scale, fy=scale, interpolation=interpolation)
+    cv2.setRNGSeed(42)
+    analysis = processor.inspection.analyze_crop(image)
+    assert analysis.result == expected, (path.name, variant, analysis.thickness)
+
+
+def test_small_polygon_dent_tolerance_is_configurable(processor):
+    path = TRANSFER_ROOT / 'ok' / '20261211_161232_946575_carrier_000003_position_04_frame_000006905.png'
+    image = cv2.resize(cv2.imread(str(path)), None, fx=1.2, fy=1.2)
+    cv2.setRNGSeed(42)
+    relaxed = processor.inspection.analyze_crop(image)
+    assert relaxed.result == 'Pass'
+    assert relaxed.thickness.passed
+    assert .98 < relaxed.polygon_solidity < 1
+    processor.detection_config['sealant_min_polygon_solidity'] = 1
+    cv2.setRNGSeed(42)
+    strict = processor.inspection.analyze_crop(image)
+    assert strict.result == 'NG' and not strict.shape_passed
+
+
+def test_uniform_one_pixel_band_is_not_a_local_break(processor):
+    mask = np.zeros((200, 120), np.uint8)
+    cv2.rectangle(mask, (20, 20), (99, 179), 255, 1)
+    analysis = processor.inspection.analyze_mask(mask, None)
+    assert analysis.result == 'Pass'
+    assert analysis.thickness.reference_width == 1
+    assert analysis.thickness.required_width == 1
+
+
+@pytest.mark.parametrize('value', ['-.1', 'nan', 'inf', '1.1'])
+def test_invalid_relative_width_setting_is_rejected(tmp_path, value):
+    config = ConfigManager(tmp_path / 'config.ini')
+    config.config['DETECTION_SETTINGS']['sealant_relative_width_ratio'] = value
+    with pytest.raises(ValueError, match='sealant_relative_width_ratio'):
+        config.get_detection_config()
+
+
+@pytest.mark.parametrize('value', ['0', '-.1', 'nan', 'inf', '1.1'])
+def test_invalid_polygon_solidity_setting_is_rejected(tmp_path, value):
+    config = ConfigManager(tmp_path / 'config.ini')
+    config.config['DETECTION_SETTINGS']['sealant_min_polygon_solidity'] = value
+    with pytest.raises(ValueError, match='sealant_min_polygon_solidity'):
         config.get_detection_config()

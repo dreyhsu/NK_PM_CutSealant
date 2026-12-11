@@ -37,7 +37,8 @@ def test_removes_attached_corner_disks_without_editing_original_or_inner_circle(
     cv2.setRNGSeed(42)
     before = processor.inspection.analyze_crop(image)
     if scale == 1:
-        assert before.result == 'NG'
+        assert not processor._loop_closed_identify(before.contour)
+        assert before.result == 'Pass'  # The intact inner edge ignores the screw branch.
     processor.detection_config['screw_removal_enabled'] = True
     cv2.setRNGSeed(42)
     after = processor.inspection.analyze_crop(image)
@@ -64,7 +65,9 @@ def test_real_edge_defects_stay_ng_after_screw_removal(processor, defect):
     assert analysis.result == 'NG'
 
 
-def test_live_and_legacy_inspection_both_use_screw_removal(processor):
+@pytest.mark.parametrize('thickness_enabled', [False, True])
+def test_live_and_legacy_inspection_both_use_screw_removal(processor, thickness_enabled):
+    processor.detection_config['sealant_thickness_enabled'] = thickness_enabled
     processor.detection_config.update(screw_removal_enabled=True, expected_case_count=1)
     image = case_with_screws()
     box = [0, 0, image.shape[1], image.shape[0]]
@@ -74,9 +77,9 @@ def test_live_and_legacy_inspection_both_use_screw_removal(processor):
     assert not processor.inspection.inspect(image, [box]).is_ng
     processor.detection_config['screw_removal_enabled'] = False
     cv2.setRNGSeed(42)
-    assert processor.inspection.observe(image, box) == 'NG'
+    assert processor.inspection.observe(image, box) == ('Pass' if thickness_enabled else 'NG')
     cv2.setRNGSeed(42)
-    assert processor.inspection.inspect(image, [box]).is_ng
+    assert processor.inspection.inspect(image, [box]).is_ng is (not thickness_enabled)
 
 
 def test_tiny_crop_and_absent_circles_are_left_unchanged(processor):
@@ -89,7 +92,7 @@ def test_tiny_crop_and_absent_circles_are_left_unchanged(processor):
 
 def test_default_and_older_ini_screw_removal_settings(tmp_path):
     config = ConfigManager(tmp_path / 'config.ini')
-    assert config.get_detection_config()['screw_removal_enabled'] is True
+    assert config.get_detection_config()['screw_removal_enabled'] is False
     del config.config['DETECTION_SETTINGS']['screw_removal_enabled']
     assert config.get_detection_config()['screw_removal_enabled'] is False
 
@@ -122,11 +125,11 @@ def test_offline_overlay_and_report_identify_removed_screws(tmp_path, enabled):
                                capture_output=True, text=True, timeout=20)
     assert completed.returncode == 0, completed.stderr
     report = json.loads(path.with_name(path.name + '.inspection.json').read_text())
-    assert report['result'] == ('Pass' if enabled else 'NG')
+    assert report['result'] == 'Pass'
     assert report['screw_removal_enabled'] is enabled
     assert len(report['removed_screw_circles']) == (4 if enabled else 0)
-    assert report['before_screw_removal']['result'] == 'NG'
-    assert 'before=NG, after=' in completed.stdout
+    assert report['before_screw_removal']['result'] == 'Pass'
+    assert 'before=Pass, after=Pass' in completed.stdout
     overlay = cv2.imdecode(np.frombuffer(Path(report['overlay']).read_bytes(), np.uint8),
                            cv2.IMREAD_COLOR)
     before = cv2.imdecode(np.frombuffer(

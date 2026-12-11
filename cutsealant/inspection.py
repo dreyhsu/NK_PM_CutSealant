@@ -23,6 +23,9 @@ class CropAnalysis:
     screw_circles: tuple = ()
     raw_mask: object = None
     thickness: object = None
+    shape_source: str = 'outer'
+    polygon_solidity: object = None
+    shape_passed: object = None
 
 
 @dataclass(frozen=True)
@@ -34,6 +37,9 @@ class ThicknessAnalysis:
     minimum_width: object = None
     thin_segments: tuple = ()
     reason: str = ''
+    reference_width: object = None
+    inner_contour: object = None
+    configured_width: object = None
 
 
 class SealantInspector:
@@ -94,10 +100,24 @@ class SealantInspector:
         thickness = (self._check_thickness(mask, contour)
                      if self.context.detection_config.get('sealant_thickness_enabled', True)
                      else None)
-        result = ('Pass' if self.context._loop_closed_identify(contour)
-                  and (thickness is None or thickness.passed) else 'NG')
-        return CropAnalysis(result, mask, contour, self._approximate_contour(contour), centers,
-                            screw_circles=screw_circles, raw_mask=raw_mask, thickness=thickness)
+        # The inner edge follows the case; external screw branches must not turn
+        # an otherwise intact sealant loop into a non-convex quality failure.
+        inner = thickness.inner_contour if thickness is not None else None
+        shape_contour = inner if inner is not None else contour
+        approximation = self._approximate_contour(shape_contour)
+        hull_area = cv2.contourArea(cv2.convexHull(approximation)) if approximation is not None else 0
+        solidity = cv2.contourArea(approximation) / hull_area if hull_area > 0 else 0.
+        shape_passed = bool(self.context._loop_closed_identify(shape_contour))
+        if inner is not None:
+            # Small raster changes can add a shallow concave vertex to an intact
+            # edge. Limit the missing polygon area rather than vetoing any notch.
+            shape_passed |= solidity >= self.context.detection_config.get(
+                'sealant_min_polygon_solidity', .98)
+        result = ('Pass' if shape_passed and (thickness is None or thickness.passed) else 'NG')
+        return CropAnalysis(result, mask, contour, approximation, centers,
+                            screw_circles=screw_circles, raw_mask=raw_mask, thickness=thickness,
+                            shape_source='inner' if inner is not None else 'outer',
+                            polygon_solidity=solidity, shape_passed=shape_passed)
 
     def _check_thickness(self, mask, contour):
         """Reject sustained narrow sealant, without smoothing or filling its mask.
@@ -110,6 +130,7 @@ class SealantInspector:
         config = self.context.detection_config
         short_side = min(mask.shape)
         required_width = max(1., short_side * config.get('sealant_min_width_ratio', .015))
+        configured_width = required_width
         required_run = max(1., short_side * config.get('sealant_thin_run_ratio', .05))
         filled = np.zeros_like(mask)
         cv2.drawContours(filled, [contour], -1, 255, cv2.FILLED)
@@ -129,6 +150,12 @@ class SealantInspector:
                                          cv2.DIST_MASK_PRECISE)[1:-1, 1:-1]
         points = inner.reshape(-1, 2)
         widths = distances[points[:, 1], points[:, 0]]
+        reference_width = float(np.median(widths))
+        relative_ratio = config.get('sealant_relative_width_ratio', .5)
+        if relative_ratio > 0:
+            # At small resolutions, long one-pixel bands can be healthy. Detect
+            # local thinning relative to the intact majority of this same loop.
+            required_width = max(1., min(required_width, reference_width * relative_ratio))
         narrow = widths + 1e-6 < required_width
         # Start at a non-narrow pixel so a run crossing the contour's arbitrary
         # start/end index is measured as a single cyclic run.
@@ -151,7 +178,8 @@ class SealantInspector:
                 segments.append(segment.copy())
         return ThicknessAnalysis(not segments, required_width, required_run,
                                  float(widths.min()), tuple(segments),
-                                 'Sustained thin sealant' if segments else '')
+                                 'Sustained thin sealant' if segments else '',
+                                 reference_width, inner, configured_width)
 
     def _cut_sealant_detection(self, frame, boxes):
         """Detect if sealant is properly cut and store individual results"""
