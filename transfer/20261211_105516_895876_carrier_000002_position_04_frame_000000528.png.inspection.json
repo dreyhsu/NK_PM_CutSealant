@@ -1,0 +1,72 @@
+{
+  "image": "D:\\Dre\\NK_PM_CutSealant\\case_crops\\ng\\20261211_105516_895876_carrier_000002_position_04_frame_000000528.png",
+  "result": "Pass",
+  "error": "",
+  "kmeans_clusters": 3,
+  "kmeans_rounds": 10,
+  "screw_removal_enabled": false,
+  "screw_removal_settings": {
+    "screw_min_radius_ratio": 0.025,
+    "screw_max_radius_ratio": 0.1,
+    "screw_corner_width_ratio": 0.23,
+    "screw_corner_height_ratio": 0.17
+  },
+  "removed_screw_circles": [],
+  "rng_seed": 42,
+  "cluster_centers": [
+    48,
+    226,
+    105
+  ],
+  "contour_area": 13657.5,
+  "judged_polygon": [
+    [
+      85,
+      3
+    ],
+    [
+      21,
+      8
+    ],
+    [
+      10,
+      27
+    ],
+    [
+      30,
+      184
+    ],
+    [
+      112,
+      180
+    ]
+  ],
+  "overlay": "D:\\Dre\\NK_PM_CutSealant\\case_crops\\ng\\20261211_105516_895876_carrier_000002_position_04_frame_000000528.png.inspection.png",
+  "before_screw_removal": {
+    "result": "Pass",
+    "contour_area": 13657.5,
+    "judged_polygon": [
+      [
+        85,
+        3
+      ],
+      [
+        21,
+        8
+      ],
+      [
+        10,
+        27
+      ],
+      [
+        30,
+        184
+      ],
+      [
+        112,
+        180
+      ]
+    ],
+    "overlay": "D:\\Dre\\NK_PM_CutSealant\\case_crops\\ng\\20261211_105516_895876_carrier_000002_position_04_frame_000000528.png.before_screw_removal.inspection.png"
+  }
+}
