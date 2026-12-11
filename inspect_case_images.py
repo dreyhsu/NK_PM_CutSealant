@@ -47,12 +47,17 @@ def contour_overlay(image, analysis, stage='After screw removal'):
     if analysis.contour is not None:
         cv2.drawContours(overlay, [analysis.contour], -1, (255, 255, 0), 1)
     if analysis.approximation is not None:
-        cv2.drawContours(overlay, [analysis.approximation], -1, color, 1)
+        polygon_color = ((0, 210, 0) if cv2.isContourConvex(analysis.approximation)
+                         else (0, 0, 255))
+        cv2.drawContours(overlay, [analysis.approximation], -1, polygon_color, 1)
+    if analysis.thickness is not None:
+        for segment in analysis.thickness.thin_segments:
+            cv2.polylines(overlay, [segment.reshape(-1, 1, 2)], False, (0, 0, 255), 2)
     h, w = image.shape[:2]
     if analysis.mask is not None:
         mask_image = cv2.cvtColor(analysis.mask, cv2.COLOR_GRAY2BGR)
         overlay = np.hstack([overlay, np.full((h, 12, 3), 25, np.uint8), mask_image])
-    overlay = cv2.copyMakeBorder(overlay, 0, 115, 0, max(0, 480 - overlay.shape[1]),
+    overlay = cv2.copyMakeBorder(overlay, 0, 165, 0, max(0, 620 - overlay.shape[1]),
                                  cv2.BORDER_CONSTANT, value=(25, 25, 25))
     cv2.putText(overlay, 'Crop', (0, h + 14),
                 cv2.FONT_HERSHEY_SIMPLEX, .4, (230, 230, 230), 1, cv2.LINE_AA)
@@ -61,11 +66,34 @@ def contour_overlay(image, analysis, stage='After screw removal'):
                     cv2.FONT_HERSHEY_SIMPLEX, .4, (230, 230, 230), 1, cv2.LINE_AA)
     cv2.putText(overlay, f'{stage} | Result: {analysis.result}', (8, h + 42),
                 cv2.FONT_HERSHEY_SIMPLEX, .5, color, 1, cv2.LINE_AA)
-    cv2.putText(overlay, 'Cyan: contour | Green/red: judged polygon', (8, h + 70),
+    cv2.putText(overlay, 'Cyan: contour | Green/red: polygon convexity', (8, h + 70),
                 cv2.FONT_HERSHEY_SIMPLEX, .5, (230, 230, 230), 1, cv2.LINE_AA)
     cv2.putText(overlay, f'Yellow: excluded screw disks ({len(analysis.screw_circles)})',
                 (8, h + 98), cv2.FONT_HERSHEY_SIMPLEX, .5, (0, 255, 255), 1, cv2.LINE_AA)
+    if analysis.thickness is not None:
+        check = analysis.thickness
+        status = 'Pass' if check.passed else 'NG'
+        cv2.putText(overlay, f'Thickness: {status} | min {check.required_width:.2f}px, '
+                    f'run {check.required_run_length:.2f}px', (8, h + 124),
+                    cv2.FONT_HERSHEY_SIMPLEX, .5, color, 1, cv2.LINE_AA)
+        cv2.putText(overlay, 'Red edge segments: sustained thin sealant' if check.thin_segments
+                    else check.reason, (8, h + 150), cv2.FONT_HERSHEY_SIMPLEX,
+                    .5, (0, 0, 255), 1, cv2.LINE_AA)
     return overlay
+
+
+def thickness_report(analysis):
+    check = analysis.thickness
+    if check is None:
+        return None
+    return {
+        'passed': check.passed,
+        'required_width_pixels': check.required_width,
+        'required_run_length_pixels': check.required_run_length,
+        'minimum_observed_width_pixels': check.minimum_width,
+        'thin_segments': [segment.tolist() for segment in check.thin_segments],
+        'reason': check.reason,
+    }
 
 
 def inspect_image(path, inspector, seed):
@@ -93,6 +121,7 @@ def inspect_image(path, inspector, seed):
         },
         'removed_screw_circles': analysis.screw_circles,
         'rng_seed': seed,
+        'thickness_check': thickness_report(analysis),
         'cluster_centers': (analysis.centers.flatten().tolist()
                             if analysis.centers is not None else []),
         'contour_area': (cv2.contourArea(analysis.contour)
@@ -102,6 +131,7 @@ def inspect_image(path, inspector, seed):
         'overlay': None,
         'before_screw_removal': {
             'result': before.result,
+            'thickness_check': thickness_report(before),
             'contour_area': (cv2.contourArea(before.contour)
                              if before.contour is not None else None),
             'judged_polygon': (before.approximation.reshape(-1, 2).tolist()

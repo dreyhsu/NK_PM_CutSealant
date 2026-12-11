@@ -22,6 +22,18 @@ class CropAnalysis:
     error: str = ''
     screw_circles: tuple = ()
     raw_mask: object = None
+    thickness: object = None
+
+
+@dataclass(frozen=True)
+class ThicknessAnalysis:
+    """Pixel measurements along the sealant's enclosed inner boundary."""
+    passed: bool
+    required_width: float
+    required_run_length: float
+    minimum_width: object = None
+    thin_segments: tuple = ()
+    reason: str = ''
 
 
 class SealantInspector:
@@ -79,9 +91,67 @@ class SealantInspector:
             return CropAnalysis('NG', mask=mask, centers=centers,
                                 screw_circles=screw_circles, raw_mask=raw_mask)
         contour = max(contours, key=cv2.contourArea)
-        result = 'Pass' if self.context._loop_closed_identify(contour) else 'NG'
+        thickness = (self._check_thickness(mask, contour)
+                     if self.context.detection_config.get('sealant_thickness_enabled', True)
+                     else None)
+        result = ('Pass' if self.context._loop_closed_identify(contour)
+                  and (thickness is None or thickness.passed) else 'NG')
         return CropAnalysis(result, mask, contour, self._approximate_contour(contour), centers,
-                            screw_circles=screw_circles, raw_mask=raw_mask)
+                            screw_circles=screw_circles, raw_mask=raw_mask, thickness=thickness)
+
+    def _check_thickness(self, mask, contour):
+        """Reject sustained narrow sealant, without smoothing or filling its mask.
+
+        Measure the distance from each inner-boundary pixel to the exterior of
+        the selected outer contour. Unlike a polygon approximation, this keeps
+        one-pixel connections visible. Short narrow runs are tolerated because
+        corners and rasterization can create isolated thin pixels.
+        """
+        config = self.context.detection_config
+        short_side = min(mask.shape)
+        required_width = max(1., short_side * config.get('sealant_min_width_ratio', .015))
+        required_run = max(1., short_side * config.get('sealant_thin_run_ratio', .05))
+        filled = np.zeros_like(mask)
+        cv2.drawContours(filled, [contour], -1, 255, cv2.FILLED)
+        component = cv2.bitwise_and(mask, filled)
+        contours, hierarchy = cv2.findContours(component, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
+        outer_index = max(range(len(contours)), key=lambda i: cv2.contourArea(contours[i]))
+        children = ([] if hierarchy is None else
+                    [i for i, entry in enumerate(hierarchy[0]) if entry[3] == outer_index])
+        inner = max((contours[i] for i in children), key=cv2.contourArea, default=None)
+        # A screw hole or tiny noise pocket is not the case's enclosed interior.
+        if inner is None or cv2.contourArea(inner) < .25 * cv2.contourArea(contour):
+            return ThicknessAnalysis(False, required_width, required_run,
+                                     reason='No substantial enclosed sealant loop')
+
+        # Padding supplies a real exterior even when the contour touches a crop edge.
+        distances = cv2.distanceTransform(np.pad(filled, 1), cv2.DIST_L2,
+                                         cv2.DIST_MASK_PRECISE)[1:-1, 1:-1]
+        points = inner.reshape(-1, 2)
+        widths = distances[points[:, 1], points[:, 0]]
+        narrow = widths + 1e-6 < required_width
+        # Start at a non-narrow pixel so a run crossing the contour's arbitrary
+        # start/end index is measured as a single cyclic run.
+        if np.any(~narrow):
+            offset = -int(np.flatnonzero(~narrow)[0])
+            points = np.roll(points, offset, axis=0)
+            narrow = np.roll(narrow, offset)
+        indices = np.flatnonzero(narrow)
+        groups = np.split(indices, np.flatnonzero(np.diff(indices) > 1) + 1)
+        segments = []
+        for group in groups:
+            if not len(group):
+                continue
+            segment = points[group]
+            length = float(np.linalg.norm(np.diff(segment, axis=0), axis=1).sum())
+            if np.all(narrow):
+                length += float(np.linalg.norm(segment[-1] - segment[0]))
+            # Pixel centers cover one additional pixel along the run.
+            if length + 1 >= required_run:
+                segments.append(segment.copy())
+        return ThicknessAnalysis(not segments, required_width, required_run,
+                                 float(widths.min()), tuple(segments),
+                                 'Sustained thin sealant' if segments else '')
 
     def _cut_sealant_detection(self, frame, boxes):
         """Detect if sealant is properly cut and store individual results"""
@@ -105,13 +175,8 @@ class SealantInspector:
                 seg_sealant = cv2.inRange(kmeans_img, max(center), max(center))
                 seg_sealant, _ = self._remove_screw_circles(seg_sealant)
 
-                cnt_sealant, _ = cv2.findContours(seg_sealant, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
-
-                if cnt_sealant:
-                    cnt_area = [cv2.contourArea(cnt) for cnt in cnt_sealant]
-                    sealant_idx = np.argmax(cnt_area)
-                    closed_loop = ctx._loop_closed_identify(cnt_sealant[sealant_idx])
-                    ctx.sealant_detection_results[box_key] = not closed_loop
+                ctx.sealant_detection_results[box_key] = (
+                    self.analyze_mask(seg_sealant, center).result != 'Pass')
 
             except Exception as e:
                 error_msg = f"Sealant detection error: {e}"

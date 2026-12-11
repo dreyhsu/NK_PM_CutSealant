@@ -8,7 +8,9 @@ repository folder. The launcher activates `env_ultralytics` from
 The default run lasts **8 hours** and repeats **yellow -> green -> yellow -> red**,
 waiting **5 seconds after each command**. Only LED command `2` is used; the test
 never activates the buzzer. Existing `LR6main.py` USB configuration, packet
-format, Windows write-length adjustment, and post-write USB reset are preserved.
+format and post-write USB reset are preserved. Write success requires the actual
+returned byte count to match the packet length on every platform; the former
+Windows-only subtraction of one byte has been removed.
 
 For a one-minute setup check, run this from Windows Command Prompt in the repo:
 

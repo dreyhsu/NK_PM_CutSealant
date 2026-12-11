@@ -37,8 +37,11 @@ CLI arguments, 3 rejected/short write, 4 USB exception. Cleanup exceptions also
 produce a nonzero process exit.
 
 Following review of the [official PATLITE example](https://github.com/PATLITE-Corporation/LR6-USB_windows_python_example/blob/main/src/main.py),
-**stage 1 retains per-command configuration and reset by default**. The Windows
-write-length adjustment and packet format are unchanged. Set
+**stage 1 retains per-command configuration and reset by default**. The packet
+format is unchanged. The Windows-only write-length subtraction was removed after
+the November 19 hardware log showed actual 8-byte writes being adjusted to 7 and
+rejected. Success now requires the actual returned count to match the packet
+length on every platform. Set
 `reset_after_command = false` (CLI `--no-reset`) only for controlled hardware
 A/B tests. Removing routine reset/reconfiguration and introducing a persistent
 USB session remain stage 2 work; stage 1 does not claim those goals complete.
@@ -131,7 +134,7 @@ Do not label a successful write as confirmation that the lamp physically changed
 The [tower tests](../test/test_tower.py) now verify stage 1 command mapping,
 retry/backoff/exhaustion, stale requests, independent buzzer failure, periodic
 refresh, real hung-child timeout, cleanup, and the preserved vendor packet and
-Windows length rules. Application tests cover window-close/idle quit and
+actual write-length validation on Windows and Linux. Application tests cover window-close/idle quit and
 idempotent shutdown. The original acceptance checklist above also includes
 stage 2 goals. See the [ranked test guide](testing.md).
 

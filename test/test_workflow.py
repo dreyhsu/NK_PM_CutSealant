@@ -301,7 +301,7 @@ def test_passed_position_skips_real_kmeans_for_the_rest_of_the_cycle(rig, monkey
     monkeypatch.setattr(cv2, 'kmeans', kmeans)
     image = np.zeros((200, 200, 3), np.uint8)
     image[121:124, 21:24] = 100
-    image[125:136, 25:44] = 255
+    cv2.rectangle(image, (25, 125), (44, 135), (255, 255, 255), 2)
     for _ in range(10):
         workflow = rig.feed((0,), image=image)
     assert workflow.ready and kmeans.call_count == 10

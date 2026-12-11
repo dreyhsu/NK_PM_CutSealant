@@ -16,6 +16,8 @@ def test_contour_decision(processor, points, expected):
 
 @pytest.mark.parametrize("outcomes", [[True]*4, [True, False, True, True]])
 def test_region_aggregation(processor, frame, detection, monkeypatch, outcomes):
+    # This unit isolates aggregation with fake contours, without ring pixels.
+    processor.detection_config['sealant_thickness_enabled'] = False
     boxes, _, _ = detection
     contour = np.array([[[0, 0]], [[10, 0]], [[10, 10]]], np.int32)
     monkeypatch.setattr(processor, "_img_kmeans", lambda img: (img, np.array([[0], [100], [255]], np.uint8)))
@@ -71,6 +73,7 @@ def test_unanalysed_region_is_ng(processor, frame, monkeypatch, mode):
 
 @pytest.mark.known_issue
 def test_large_box_analyses_only_largest_contour(processor, frame, monkeypatch):
+    processor.detection_config['sealant_thickness_enabled'] = False
     contours = [np.array([[[0, 0]], [[s, 0]], [[s, s]], [[0, s]]], np.int32) for s in [3, 12, 5, 8]]
     monkeypatch.setattr(cv2, "findContours", lambda *a: (contours, None))
     judge = Mock(return_value=True)
@@ -81,7 +84,9 @@ def test_large_box_analyses_only_largest_contour(processor, frame, monkeypatch):
 
 
 def test_individual_observation_uses_original_crop_size(processor, frame, monkeypatch):
-    judge = Mock(return_value=(np.full((25, 35), 255, np.uint8), np.array([[0], [100], [255]], np.uint8)))
+    mask = np.zeros((25, 35), np.uint8)
+    cv2.rectangle(mask, (2, 2), (32, 22), 255, 2)
+    judge = Mock(return_value=(mask, np.array([[0], [100], [255]], np.uint8)))
     monkeypatch.setattr(processor, '_img_kmeans', judge)
     monkeypatch.setattr(processor, '_loop_closed_identify', lambda contour: True)
     assert processor.inspection.observe(frame, [10, 20, 45, 45]) == 'Pass'

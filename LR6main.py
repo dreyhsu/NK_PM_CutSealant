@@ -189,9 +189,6 @@ def send_command(dev: Device, data: bytes) -> bool:
         # Send
         write_length = dev.write(ENDPOINT_ADDRESS, data, SEND_TIMEOUT)
         raw_write_length = write_length
-        if sys.platform == 'win32':
-            # In the Windows environment, reduce the write size by 1 byte because it returns 1 byte more.
-            write_length -= 1
 
         print(json.dumps({'expected_length': len(data), 'raw_write_length': raw_write_length,
                           'adjusted_write_length': write_length}), flush=True)

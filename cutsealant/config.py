@@ -64,6 +64,9 @@ class ConfigManager:
             'case_fail_consecutive_frames': '5',
             'kmeans_clusters': '3',
             'kmeans_rounds': '10',
+            'sealant_thickness_enabled': 'true',
+            'sealant_min_width_ratio': '0.015',
+            'sealant_thin_run_ratio': '0.05',
             'screw_removal_enabled': 'true',
             'screw_min_radius_ratio': '0.025',
             'screw_max_radius_ratio': '0.10',
@@ -206,6 +209,14 @@ class ConfigManager:
             options[key] = value
         options['screw_removal_enabled'] = self.config.getboolean(
             'DETECTION_SETTINGS', 'screw_removal_enabled', fallback=False)
+        options['sealant_thickness_enabled'] = self.config.getboolean(
+            'DETECTION_SETTINGS', 'sealant_thickness_enabled', fallback=True)
+        for key, default in (('sealant_min_width_ratio', .015),
+                             ('sealant_thin_run_ratio', .05)):
+            value = self.config.getfloat('DETECTION_SETTINGS', key, fallback=default)
+            if not math.isfinite(value) or not 0 < value < .5:
+                raise ValueError(f'DETECTION_SETTINGS {key} must be between 0 and 0.5')
+            options[key] = value
         for key, default in (('screw_min_radius_ratio', .025),
                              ('screw_max_radius_ratio', .10),
                              ('screw_corner_width_ratio', .23),

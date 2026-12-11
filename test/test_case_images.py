@@ -121,7 +121,7 @@ def synthetic_case(concave=False):
     points = [[10, 10], [80, 10], [80, 80], [10, 80]]
     if concave:
         points.insert(2, [45, 45])
-    cv2.fillPoly(image, [np.array(points, np.int32)], (255, 255, 255))
+    cv2.polylines(image, [np.array(points, np.int32)], True, (255, 255, 255), 3)
     return image
 
 

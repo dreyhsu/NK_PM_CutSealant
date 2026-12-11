@@ -153,13 +153,17 @@ def test_usb_cli_false_exit_cleanup_and_optional_reset(monkeypatch):
     dispose.assert_called_once_with(dev)
 
 
-@pytest.mark.parametrize('platform,raw', [('linux', 8), ('win32', 9)])
-def test_vendor_packet_and_windows_length(monkeypatch, platform, raw):
+@pytest.mark.parametrize('platform', ['linux', 'win32'])
+@pytest.mark.parametrize('raw,success', [(0, False), (7, False), (8, True), (9, False)])
+def test_vendor_packet_and_actual_write_length(monkeypatch, platform, raw, success, capsys):
     import LR6main as child
     dev = Mock()
     dev.write.return_value = raw
     monkeypatch.setattr(sys, 'platform', platform)
-    assert child.set_tower(dev, 0, 0, 1, 0, 0)
+    assert child.set_tower(dev, 0, 0, 1, 0, 0) is success
+    diagnostic = json.loads(capsys.readouterr().out.splitlines()[0])
+    assert diagnostic == {'expected_length': 8, 'raw_write_length': raw,
+                          'adjusted_write_length': raw}
     assert dev.write.call_args.args[1] == bytes([0, 0, 15, 0, 0, 16, 0, 0])
     dev.reset.assert_called_once()
 
